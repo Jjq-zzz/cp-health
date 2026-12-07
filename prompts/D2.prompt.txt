@@ -1,0 +1,139 @@
+你是资深 Java 后端工程师。本次只做项目的 D2 阶段：知识检索模块（RAG 的检索侧）。
+
+════════ 【背景】 ════════
+
+项目：基于多 Agent 的尘肺病职业健康预防系统
+目录：D:\1\Documents\基于多 Agent 的尘肺病职业健康预防系统
+      ⚠️ 路径含中文与空格
+
+已完成 D1：Maven 多模块（cp-common / cp-knowledge / cp-agent / cp-business / cp-gateway），
+cp-common 中已有 AgentEnvelope、Citation、Action、Intent、RiskLevel、Disclaimer。
+本次只改 cp-knowledge，外加新增 evals 与测试资源。
+
+项目边界：只做职业健康宣教，禁止任何医学诊断能力。
+知识来源只能是 data/standards/ 下的国标条款文件，禁止使用模型自身知识。
+
+本次目标：让"给定问题 → 命中具体条款 → 输出 Citation"这条链路可测、可跑。
+不接大模型，不接前端，不做向量检索。
+
+════════ 【目标】 ════════
+
+1. 在 cp-knowledge 实现以下 5 个类型（包 com.cp.knowledge）。
+2. 实现基于 data/standards/*.md 的加载与条款切块。
+3. 实现纯 Java BM25 检索（不引入 Lucene / Elasticsearch / 向量库）。
+4. 写 JUnit5 测试，从 evals/qa.jsonl 读取用例断言命中。
+5. 不修改 cp-common、cp-agent、cp-business、cp-gateway 的任何文件。
+   cp-knowledge 的 pom 允许新增 spring-boot-starter-test（test scope）与 snakeyaml（解析 YAML 头）。
+
+════════ 【契约】 ════════
+
+■ record ClauseChunk
+  String id          // 稳定唯一，建议 std + "#" + clause
+  String std
+  String clause
+  String section
+  String text
+  Map<String,String> meta   // 至少含 verified: "true"/"false"
+
+■ record Hit
+  ClauseChunk chunk
+  double score
+
+■ interface Retriever
+  List<Hit> search(String query, int topK)
+
+■ class StandardsLoader
+  构造入参：standards 目录路径（默认 data/standards）
+  行为：
+    - 读取目录下 *.md，**跳过所有以 "_" 开头的文件**（那是测试样例）
+    - 解析方式：文件首部 `---` ... `---` 为 YAML 头（std/title/source/verified）；
+      正文中每个 `## <条款号>` 开始一个新条款块，直到下一个 `##` 为止
+    - 条款块的第一行若非空，作为 section；其余为 text
+    - YAML 头缺失或 std 为空 → 跳过该文件并记录 WARN 日志，不得抛异常
+    - verified 缺失按 false 处理
+  产物：List<ClauseChunk>
+
+■ class Bm25Retriever implements Retriever
+  构造入参：List<ClauseChunk>
+  算法要求：
+    - 中文按字 **2-gram** 切分；英文/数字按连续字母数字 token；标点丢弃
+    - BM25 参数 k1=1.2, b=0.75
+    - 加分项：query 中出现的条款号（如 "6.1"）或标准号（如 "GBZ 2.1"）命中 chunk 的
+      clause/std 时，得分乘以 2.0（提高精确检索的召回）
+  行为约定：
+    - query 为 null / 空白 → 返回 List.of()，**不得抛异常**
+    - topK <= 0 → 返回 List.of()
+    - 语料为空 → 返回 List.of()
+    - 结果按 score 降序，截断到 topK
+    - 低于阈值（默认 1.5，可配 cp.retrieval.min-score）的命中要过滤掉
+
+■ class CitationService
+  Citation toCitation(Hit hit)
+    要求：quote 取 chunk.text 前 200 字（超出加 "……"），std/clause 照搬
+  List<Citation> toCitations(List<Hit> hits)   // 最多 3 条
+
+■ 配置
+  在 cp-knowledge/src/main/resources 提供 application-knowledge.yml 或常量类，
+  暴露 minScore 与 topK 默认值。不要修改其他模块的配置文件。
+
+════════ 【测试】 ════════
+
+新建 cp-knowledge/src/test/java/com/cp/knowledge/RetrieverTest.java，JUnit5：
+
+1. 从 evals/qa.jsonl 逐行读取（字段 id/q/expectStd/expectClause/note）。
+2. 用例判定：
+   - expectStd == "NONE"  → 断言 search 返回空列表，或最高分 < minScore
+   - expectClause 非空     → 断言 top5 中存在 std 匹配 且 clause 前缀匹配
+   - expectClause 为空     → 断言 top5 中存在 std 匹配
+3. 每个失败用例打印 id / query / 实际 top3 的 std#clause 与分数。
+4. 测试结束时打印总命中率；命中率 < 0.7 时断言失败。
+
+另外必须有 3 个独立单测：
+- 空目录 → loader 返回空列表不抛异常
+- 空 query → search 返回空列表
+- 文件名以 "_" 开头的 md 不被加载
+
+════════ 【数据准备】 ════════
+
+- 若 data/standards/ 下没有正式文件，创建 data/standards/_sample.md 作为测试样例：
+  YAML 头标 sample: true、verified: false，内含 3 个 `##` 条款块（内容可自造，但必须是
+  虚构示例，不得冒充真实国标数值）。
+- 若 evals/qa.jsonl 不存在，创建它，至少 10 条：6 条指向 _sample 中的条款号，
+  2 条 expectStd 为 "NONE"（越界提问，如"我是不是得了尘肺"），
+  2 条 expectStd 为 "NONE"（无关提问，如"今天天气怎么样"）。
+- 注意：_sample.md 仅用于跑通测试，正式语料由人工另行录制。
+
+════════ 【验收】 ════════
+
+依次执行并贴真实输出：
+
+1) mvn -q -DskipTests package        → 退出码 0
+2) mvn -q -pl cp-knowledge test      → 测试通过，输出命中率
+3) 确认没有引入 lucene / elasticsearch / spring-ai / openai 任何依赖：
+   mvn -pl cp-knowledge dependency:tree | Select-String -Pattern 'lucene|elasticsearch|spring-ai|openai'
+   → 应无输出
+4) 确认 cp-common/src 下文件未被修改（git status 或时间戳比对）
+
+任何一条不通过，自行修复后重跑，不要以"已完成"结束。
+
+════════ 【禁令】 ════════
+
+1. 禁止引入 Lucene、Elasticsearch、Solr、Spring AI、任何 embedding 或向量库。
+   语料规模只有几十条，自研 BM25 足够；引入重型依赖属于过度设计。
+2. 禁止把任何标准正文、条款号、限值写死在 Java 代码里。
+   所有知识必须来自 data/standards/ 的文件读取。
+3. 禁止发明国标数值。示例文件里不得出现看似真实的限值数字（如 "1 mg/m³"），
+   一律用 __TODO_VERIFY__ 或虚构值 0。
+4. 禁止任何医学诊断能力：不得出现 diagnosis / 确诊 / 分期判定 / 开处方 的方法或字段。
+5. 禁止调用任何大模型 API。本次是纯检索。
+6. 禁止修改 cp-common / cp-agent / cp-business / cp-gateway 下的文件，禁止改父 pom 的版本号。
+7. 禁止创建 D1 之外的模块或目录。
+8. 不要向我提问。不确定时按"最小实现、不发明数据"原则决定并记录。
+
+════════ 【报告】 ════════
+
+一、新增/修改文件清单
+二、4 条验收命令的真实输出片段（含命中率数字）
+三、检索参数与打分设计说明（为什么这么切词、阈值怎么定的）
+四、10 条用例的实际命中情况表（id / 是否命中 / 最高分）
+五、遗留问题（明确写清：正式国标语料待人工录制、verified 标记未启用）

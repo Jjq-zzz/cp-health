@@ -1,0 +1,15 @@
+# Build artifacts
+target/
+*.class
+
+# IDE / editor
+.idea/
+*.iml
+
+# Local env & secrets
+.env
+*.log
+
+# OS
+Thumbs.db
+.DS_Store

@@ -1,0 +1,26 @@
+{
+  "dustTypes": {
+    "silicaDust": {
+      "freeSilicaContentRange": "__TODO_VERIFY__",
+      "totalDustPcTwaMgPerM3": "__TODO_VERIFY__",
+      "respirableDustPcTwaMgPerM3": "__TODO_VERIFY__",
+      "sourceClause": "__TODO_VERIFY__"
+    },
+    "coalDust": {
+      "freeSilicaContentRange": "__TODO_VERIFY__",
+      "totalDustPcTwaMgPerM3": "__TODO_VERIFY__",
+      "respirableDustPcTwaMgPerM3": "__TODO_VERIFY__",
+      "sourceClause": "__TODO_VERIFY__"
+    }
+  },
+  "exposureYearsToRiskLevel": {
+    "LOW": "__TODO_VERIFY__",
+    "MEDIUM": "__TODO_VERIFY__",
+    "HIGH": "__TODO_VERIFY__"
+  },
+  "controlsByRiskLevel": {
+    "LOW": "__TODO_VERIFY__",
+    "MEDIUM": "__TODO_VERIFY__",
+    "HIGH": "__TODO_VERIFY__"
+  }
+}
