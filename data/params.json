@@ -1,26 +1,87 @@
 {
-  "dustTypes": {
+  "_note": "本文件只放规则结构，不放未经核实的具体限值。PC-TWA 数值必须人工核 GBZ 2.1 后填入，并改 verified。",
+  "_gradingBasis": "GBZ/T 229.1-2025 生产性粉尘作业分级（文号 国卫通〔2025〕10号，2026-02-01 施行）",
+
+  "freeSilicaWeight": {
+    "_clause": "GBZ/T 229.1-2025 4.2.2 表1",
+    "rules": [
+      { "maxExclusive": 10, "wm": 1 },
+      { "minInclusive": 10, "maxInclusive": 50, "wm": 2 },
+      { "minExclusive": 50, "maxInclusive": 80, "wm": 4 },
+      { "minExclusive": 80, "wm": 6 }
+    ]
+  },
+
+  "exposureRatioWeight": {
+    "_clause": "GBZ/T 229.1-2025 4.2.3 表2 / A.7",
+    "_formula": "B = CTWA / PC-TWA；B<=1 时 WB=0，B>1 时 WB=B",
+    "note": "CTWA 是实测浓度，用户自述无法提供。缺实测值时必须拒绝计算等级，只给定性提示。"
+  },
+
+  "laborIntensityWeight": {
+    "_clause": "GBZ/T 229.1-2025 4.2.4 表3 / A.5（判定按 GBZ 2.2）",
+    "I": 1.0,
+    "II": 1.5,
+    "III": 2.0,
+    "IV": 2.5
+  },
+
+  "gradeIndex": {
+    "_clause": "GBZ/T 229.1-2025 4.4.1",
+    "_formula": "G = WM * WB * WL"
+  },
+
+  "gradeThresholds": {
+    "_clause": "GBZ/T 229.1-2025 4.4.2 表4",
+    "rules": [
+      { "grade": "0",  "label": "相对无害作业", "condition": "G==0 && B<=0.5" },
+      { "grade": "I",  "label": "行动水平作业", "condition": "G==0 && B>0.5" },
+      { "grade": "II", "label": "轻度危害作业", "condition": "G>0 && G<=6" },
+      { "grade": "III","label": "中度危害作业", "condition": "G>6 && G<=16" },
+      { "grade": "IV", "label": "高度危害作业", "condition": "G>16" }
+    ]
+  },
+
+  "managementByGrade": {
+    "_clause": "GBZ/T 229.1-2025 5.1-5.5",
+    "0":  ["保持现有作业方式和防护措施"],
+    "I":  ["危害告知", "关注粉尘浓度", "加强日常监测", "开展职业健康监护"],
+    "II": ["工程防护措施改善作业环境", "职业病危害告知", "职业卫生监测", "职业健康监护", "设置粉尘危害警示标识", "强化职业卫生培训", "督促使用个人防护用品"],
+    "III":["在 II 级措施基础上限期完成干预措施", "劳动者必须使用个人防护用品"],
+    "IV": ["在 II 级措施基础上立即整改和专项治理", "必要时停止作业", "劳动者必须使用个人防护用品", "组织健康体检", "整改后重新评价"]
+  },
+
+  "dustLimits": {
+    "_clause": "GBZ 2.1-2019 表2（PC-TWA，mg/m3，总尘/呼尘）",
+    "_amendmentNote": "GBZ 2.1-2019 存在第2号修改单（2024）。下列值取自标准正文表2，修改单是否涉及粉尘表尚未核对，amendmentChecked=false",
+    "_verifiedNote": "verified=false：数值为机器提取自 _raw/GBZ2.1-2019.pdf，未经人工复核，禁止用于数值判定（RiskAgent 须跳过），仅作解释性引用。",
     "silicaDust": {
-      "freeSilicaContentRange": "__TODO_VERIFY__",
-      "totalDustPcTwaMgPerM3": "__TODO_VERIFY__",
-      "respirableDustPcTwaMgPerM3": "__TODO_VERIFY__",
-      "sourceClause": "__TODO_VERIFY__"
+      "totalDustPcTwaMgPerM3": { "10to50": 1, "50to80": 0.7, "over80": 0.5 },
+      "respirableDustPcTwaMgPerM3": { "10to50": 0.7, "50to80": 0.3, "over80": 0.2 },
+      "sourceClause": "4.2 表2 序号40",
+      "standardVersion": "GBZ 2.1-2019",
+      "verified": false,
+      "amendmentChecked": false
     },
     "coalDust": {
-      "freeSilicaContentRange": "__TODO_VERIFY__",
-      "totalDustPcTwaMgPerM3": "__TODO_VERIFY__",
-      "respirableDustPcTwaMgPerM3": "__TODO_VERIFY__",
-      "sourceClause": "__TODO_VERIFY__"
-    }
+      "totalDustPcTwaMgPerM3": 4,
+      "respirableDustPcTwaMgPerM3": 2.5,
+      "freeSilicaCondition": "游离SiO2含量<10%",
+      "sourceClause": "4.2 表2 序号23",
+      "standardVersion": "GBZ 2.1-2019",
+      "verified": false,
+      "amendmentChecked": false
+    },
+    "otherDust": {
+      "totalDustPcTwaMgPerM3": 8,
+      "sourceClause": "4.2 表2 序号49",
+      "note": "游离SiO2低于10%、不含石棉和有毒物质、未制定限值的粉尘"
+    },
+    "_tableNote": "表中粉尘（石棉纤维尘除外）凡游离SiO2等于或高于10%者，均按矽尘职业接触限值对待。"
   },
-  "exposureYearsToRiskLevel": {
-    "LOW": "__TODO_VERIFY__",
-    "MEDIUM": "__TODO_VERIFY__",
-    "HIGH": "__TODO_VERIFY__"
-  },
-  "controlsByRiskLevel": {
-    "LOW": "__TODO_VERIFY__",
-    "MEDIUM": "__TODO_VERIFY__",
-    "HIGH": "__TODO_VERIFY__"
+
+  "deprecated": {
+    "_reason": "GBZ/T 229.1-2025 分级依据是游离SiO2含量、接触限值比值、体力劳动强度三项，不含接尘年限。年限只能用于累计暴露的科普性提示，不得用于判定作业危害等级。",
+    "removed": ["exposureYearsToRiskLevel", "controlsByRiskLevel"]
   }
 }

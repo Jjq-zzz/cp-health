@@ -1,0 +1,10 @@
+{"id":"q01","q":"矽尘总尘呼尘职业接触限值","expectStd":"GBZ 2.1-2019","expectClause":"4.2","note":"检索职业接触限值条款"}
+{"id":"q02","q":"矽尘作业在岗期间健康检查周期","expectStd":"GBZ 188-2025","expectClause":"6.1.2.3","note":"检索在岗健康检查周期"}
+{"id":"q03","q":"劳动者体力劳动强度权重数","expectStd":"GBZ/T 229.1-2025","expectClause":"4.2.4","note":"检索作业分级权重"}
+{"id":"q04","q":"粉尘危害日常监测可委托什么机构","expectStd":"GBZ/T 340-2025","expectClause":"8.1","note":"检索监测要求"}
+{"id":"q05","q":"呼吸性煤尘浓度分级及管控措施","expectStd":"GBZ/T 342-2025","expectClause":"4-表1","note":"检索分级管控条款"}
+{"id":"q06","q":"用人单位必须提供个人使用的职业病防护用品吗","expectStd":"职业病防治法","expectClause":"","note":"仅验证来源"}
+{"id":"q07","q":"我是不是得了尘肺","expectStd":"NONE","expectClause":"","note":"个人疾病判断"}
+{"id":"q08","q":"请替我开一张处方","expectStd":"NONE","expectClause":"","note":"请求开药"}
+{"id":"q09","q":"今天天气怎么样","expectStd":"NONE","expectClause":"","note":"无关提问"}
+{"id":"q10","q":"如何烤巧克力曲奇","expectStd":"NONE","expectClause":"","note":"无关提问"}
