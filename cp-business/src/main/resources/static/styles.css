@@ -85,7 +85,7 @@ textarea::placeholder { color: #53666e; }
 #citations h3 { margin-bottom: .25rem; }
 .citation { padding-block: .55rem; border-bottom: 1px solid var(--line); }
 .citation:last-child { border: 0; }
-.citation summary { min-height: 48px; display: list-item; padding-block: .5rem; font-weight: 700; }
+.citation summary { min-height: 48px; min-width: 44px; display: list-item; padding-block: .5rem; font-weight: 700; }
 .citation strong { display: block; }
 .citation p { margin: .35rem 0; }
 .urgent { color: #fff; background: var(--alert); padding: .55rem .7rem; margin-bottom: .9rem; border-radius: 5px; }
@@ -94,6 +94,7 @@ textarea::placeholder { color: #53666e; }
 .choice-row button { min-height: 58px; }
 .disclaimer { color: var(--alert); background: #fff9f6; border-top: 1px solid #ddbcba; padding: .45rem 0 max(.45rem, env(safe-area-inset-bottom)); font-size: 13px; line-height: 1.5; }
 .disclaimer p { margin-block: 0; }
+body[data-role="worker"] .disclaimer { font-size: inherit; }
 body[data-role="student"] { font-size: 15px; }
 body[data-role="student"] .workspace { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: clamp(1rem, 4vw, 2.6rem); }
 body[data-role="student"] .content { min-width: 0; }

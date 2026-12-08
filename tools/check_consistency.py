@@ -10,6 +10,9 @@ from pptx import Presentation
 from build_pptx import DELIVERY, OUTLINE, ROOT
 
 
+DEFAULT_TESTS = 183
+
+
 def slide_text(path):
     return "\n".join(
         shape.text
@@ -64,7 +67,7 @@ def check(tests):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tests", type=int, default=180, help="期望的自动化测试数")
+    parser.add_argument("--tests", type=int, default=DEFAULT_TESTS, help="期望的自动化测试数")
     args = parser.parse_args()
     return check(args.tests)
 

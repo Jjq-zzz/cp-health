@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from build_pptx import DELIVERY, PPTX, ROOT
-from check_consistency import check
+from check_consistency import DEFAULT_TESTS, check
 
 
 VIDEO = "docs/demo-backup.webm"
@@ -61,7 +61,8 @@ def source_files():
 def video_note(path):
     path.write_text(
         "# 演示视频说明\n\n"
-        "已有约三分钟的无声 WebM 回放。项目目录内打开 [离线回放](../docs/demo-backup.webm)。"
+        "已有约三分钟的无声 WebM 回放，供临时兜底。交付版界面已调整，请以当前版本重录。"
+        "项目目录内打开 [离线回放](../docs/demo-backup.webm)。"
         "单独收到交付包时，解压 `源码.zip` 后打开其中的 `docs/demo-backup.webm`。\n\n"
         "## 重录\n\n"
         "1. 执行 `powershell -File scripts/start-demo.ps1`，按脚本输出打开本地首页。\n"
@@ -94,7 +95,7 @@ def digest(path):
 
 
 def main():
-    if not PPTX.is_file() or check(180):
+    if not PPTX.is_file() or check(DEFAULT_TESTS):
         raise SystemExit("交付 PPTX 不存在或数字校验失败，请先重新生成")
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     with tempfile.TemporaryDirectory(prefix=".package-", dir=DELIVERY) as directory:

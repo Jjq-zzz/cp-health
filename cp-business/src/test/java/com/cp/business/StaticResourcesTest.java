@@ -41,6 +41,32 @@ class StaticResourcesTest {
     }
 
     @Test
+    void homeContainsWorkerModeAndDisclaimer() throws Exception {
+        String html = staticText("index.html");
+        assertTrue(html.contains("data-role-choice=\"worker\"") && html.contains("id=\"worker\""));
+        assertTrue(html.contains(Disclaimer.of()));
+    }
+
+    @Test
+    void homeContainsArchiveAndReadAloudControls() throws Exception {
+        String html = staticText("index.html");
+        assertTrue(html.contains("id=\"worker-archive\"") && html.contains("data-tab=\"archive\""));
+        assertTrue(html.contains("id=\"listen\"") && html.contains("朗读回答"));
+    }
+
+    @Test
+    void appUsesFetchAndStreamDecoding() throws Exception {
+        String script = staticText("app.js");
+        assertTrue(script.contains("fetch(\"/api/chat\"") && script.contains(".getReader(")
+                && script.contains("TextDecoder"));
+        assertFalse(script.contains("EventSource"));
+    }
+
+    private static String staticText(String name) throws Exception {
+        return new ClassPathResource("static/" + name).getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    @Test
     void staticFilesHaveNoExternalAddresses() throws Exception {
         Path staticRoot = new ClassPathResource("static").getFile().toPath();
         // 页面只依赖同源相对地址，扫描同时拒绝 HTTP、HTTPS 和协议相对外链。

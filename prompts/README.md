@@ -15,7 +15,8 @@
 | [D10.prompt.txt](D10.prompt.txt) | D10 评测体系 + 对抗用例 | ✅ 已执行 | 180 测试全绿；对抗集存在自测偏差 |
 | [D11.prompt.txt](D11.prompt.txt) | D11 演示脚本 + 故障演练 + Q&A | ✅ 已执行 | 180 测试全绿；一键启动/双版脚本/兜底视频齐备 |
 | [D12.prompt.txt](D12.prompt.txt) | D12 PPT 大纲 + 三张图 + 逐字稿 | ✅ 已执行 | 12 页、3 张 SVG、双版讲稿 |
-| [D13.prompt.txt](D13.prompt.txt) | D13 PPTX 生成 + 一致性校验 + 封版 | ✅ 已执行 | 原生形状画图，可重复生成 |
+| [D13.prompt.txt](D13.prompt.txt) | D13 PPTX 生成 + 一致性校验 + 封版 | ✅ 已执行 | 12 页 35pt，三处数字对齐 |
+| [D14.prompt.txt](D14.prompt.txt) | D14 交付前质检（前端审查/联调/演示数据） | ✅ 已执行 | 质检结果和待验证项见最终质检表 |
 
 ---
 
