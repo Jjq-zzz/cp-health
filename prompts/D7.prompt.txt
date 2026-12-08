@@ -1,0 +1,127 @@
+你是资深前端工程师。本次只做项目的 D7 阶段：双模式静态前端。
+
+════════ 【背景】 ════════
+
+项目：基于多 Agent 的尘肺病职业健康预防系统
+目录：D:\1\Documents\基于多 Agent 的尘肺病职业健康预防系统
+      ⚠️ 路径含中文与空格
+
+后端已完成（114 个测试全绿）：
+- POST /api/chat   请求 {"sessionId","message","role"}，响应 text/event-stream，
+                   事件顺序 meta → envelope → done，异常发 error
+- GET  /api/health 返回 {"status","llmConfigured","knowledgeChunks","sessions"}
+- 角色 role 取 "worker" | "student"
+- 已实现的意图：RISK_ASSESS（含多轮补字段）、EDU、SELF_CHECK
+- 未实现：TRAINING、MATERIAL（返回占位信封，前端要能优雅处理）
+
+测试环境约束：本机 Mockito 不可用，新增 Java 测试禁止使用 Mockito。
+
+════════ 【目标】 ════════
+
+在 cp-business 的静态资源目录实现一个单页应用，工人 / 学生双模式：
+工人模式：大字、少按钮、语音播报，聚焦"我的风险 + 症状自查"
+学生模式：信息密度高，聚焦"条款检索 + 科普 + 生成物料入口（占位）"
+
+════════ 【技术约束（重要）】 ════════
+
+1. **纯静态，零构建，零依赖**：
+   只用 index.html + app.js + styles.css，放 cp-business/src/main/resources/static/。
+   禁止 npm / Vite / React / Vue / Tailwind / 任何 CDN 外链。
+   **断网必须可用**（比赛现场网络的保险）。除同源请求外不允许任何 http(s) 外链。
+
+2. **SSE 客户端必须用 fetch 手写解析，不能用 EventSource**：
+   因为 /api/chat 是 POST + JSON body，而浏览器 EventSource 只支持 GET。
+   做法：fetch(url, {method:'POST', body: JSON.stringify(...)}) →
+   response.body.getReader() → TextDecoder 增量解码 →
+   按 "\n\n" 切事件块 → 每块解析 "event:" 与 "data:" 两行 → 处理完 flush 残留缓冲。
+   必须能处理：分块边界刚好切在事件中间、多个事件在一个 chunk 里、error 事件。
+
+3. 单页状态用普通 JS 对象管理，不引入路由库。
+   页面切换用 <section> 显示/隐藏即可。
+
+════════ 【功能】 ════════
+
+■ 公共
+- 顶部：产品名 + 模式切换开关 [👷 工人] ⇄ [🎓 学生]
+- 底部常驻免责声明（红字小号，不可关闭、不可被滚动遮住）：
+  文案必须与后端 Disclaimer.of() 一致，或直接从响应信封里读 disclaimer 渲染
+- 会话：localStorage 存 sessionId，刷新后延续；清空按钮
+- 所有网络错误展示人话：429 → "操作太频繁，请稍等一分钟"；400 → 显示具体原因；
+  503 → "服务暂不可用"；断网 → "网络不可用，请检查连接"
+
+■ 工人模式
+1. 一个大输入框 + 语音按钮（输入框旁），示例话术做成可点的小标签：
+   「我是掘进工，干了五年」「我想做个症状自查」「什么是二级预防」
+2. 回答卡片：字大（正文 ≥18px）、行高宽松、每条引用可点开看条款原文
+3. 需要继续追问时（后端 facts 里有 pendingField），把追问话术做成显眼提示 +
+   快捷按钮（如「不知道 / 跳过」），点按钮直接发送该文本
+4. 语音播报：speechSynthesis 读 answer，lang=zh-CN；
+   浏览器不支持或没有中文音色时按钮置灰并提示，不许报错崩溃
+5. 症状自查入口：进入后逐题展示（一次一题，是/否两个大按钮），
+   最后一题后组装成 JSON（按 questionId）发给 /api/chat；
+   URGENT 结果要显著区分（顶部红色条 + 图标），但不能用"危险/确定"等词
+
+■ 学生模式
+1. 左侧意图导航：条款检索 / 三级预防 / 生成物料（占位）/ 考题库（占位）
+2. 正文区更密：字号 14–15px，回答里 citations 以列表展示 std + clause + quote
+3. 顶部显示 /api/health 的 knowledgeChunks 与 llmConfigured 状态徽标
+   （llmConfigured=false 时提示"当前为离线规则模式"）
+4. 点占位功能时明确显示"该能力建设中"，不要假装可用
+
+■ 无障碍与适配
+- 最小字号：工人模式正文 ≥18px、按钮高度 ≥48px、对比度 ≥4.5:1
+- 键盘可用：Tab 可达、Enter 发送（textarea 用 Ctrl+Enter）
+- 移动端 ≤480px 单列，桌面最大宽度 960px 居中
+
+════════ 【必须处理的边界情况】 ════════
+
+1. 后端返回占位信封（TRAINING/MATERIAL）→ 显示"该能力建设中"，不要显示成报错
+2. 信封 citations 为空 → 不显示空引用区，不要渲染"undefined"
+3. safetyFlags 含 blocked_input / blocked_output → 用中性样式展示，
+   不要用红色警告（避免把正常拒答渲染成故障）
+4. 流式过程中用户切换模式 → 取消当前请求（AbortController），丢弃后续事件
+5. 极长回答 → 卡片内可滚动，不撑破布局
+
+════════ 【测试】 ════════
+
+Java 侧新增 3 个 MockMvc 用例（禁止 Mockito）：
+1. GET / 返回 200，Content-Type 含 text/html，正文含"免责"或免责文案片段
+2. GET /app.js 与 /styles.css 返回 200 且 Content-Type 正确
+3. 扫描 static 目录下所有 html/js/css：断言不含 "http://" 或 "https://" 外链
+   （允许 http://localhost 与相对路径；实现时自行制定白名单并说明）
+
+前端本身不做自动化测试，改为提供"手动验收清单"（见【报告】）。
+
+════════ 【验收】 ════════
+
+1) mvn -q -DskipTests package     → 退出码 0
+2) mvn test                        → 全绿，总数 ≥ 117
+3) 启动应用（无 Key）：
+   mvn -pl cp-business spring-boot:run
+   然后 curl -s http://localhost:8080/ | Select-String '免责'
+4) 外链扫描：仓库内 static 下的 html/js/css 不得出现外部 CDN 地址
+5) 贴出 index.html 的页面结构树（各 section id 与用途）
+
+任何一条不通过，自行修复后重跑，不要以"已完成"结束。
+
+════════ 【禁令】 ════════
+
+1. 禁止引入任何前端框架、构建工具、CDN 资源、icon 字体。
+   图标用 emoji 或内联 SVG。
+2. 禁止使用 EventSource（POST 接口不支持）。
+3. 禁止把免责文案只写在 HTML 里就完事——渲染时优先用响应信封的 disclaimer 字段。
+4. 禁止在页面上输出"诊断/确诊/排除/概率/百分比风险"等字样。
+5. 禁止新增 Java 业务逻辑；本次只加静态资源 + 3 个静态资源测试。
+6. 禁止修改 /api/chat 与 /api/health 的契约。
+7. 禁止使用 Mockito。
+8. 不要向我提问。不确定时按"少功能、可离线、不撒谎"原则决定并记录。
+
+════════ 【报告】 ════════
+
+一、新增/修改文件清单与总行数
+二、5 条验收命令的真实输出片段
+三、SSE 手写解析的关键代码片段（含分块边界处理）
+四、手动验收清单：列出 8–10 条可逐条勾选的操作（如"点示例标签能出卡片"）
+   每条写清预期现象，便于人工在浏览器里验证
+五、两种模式在字号/按钮尺寸/信息密度上的具体取值表
+六、遗留问题（明确写：TRAINING/MATERIAL 未实现、语音未做端到端验证、未做真机移动端测试）

@@ -8,8 +8,9 @@
 | [D3.prompt.txt](D3.prompt.txt) | D3 岗位风险分级 | ✅ 已执行 | 28 测试全绿（9 + 19），确定性内核 |
 | [D4.prompt.txt](D4.prompt.txt) | D4 路由 + 槽位抽取 + 输出安全层 | ✅ 已执行 | 71 测试全绿（修了 Mockito 替身问题） |
 | [D5.prompt.txt](D5.prompt.txt) | D5 HTTP 接口 + 会话 + 多轮补字段 | ✅ 已执行 | 89 测试全绿（修了 Mockito 环境问题） |
-| [D6.prompt.txt](D6.prompt.txt) | D6 科普 + 症状自查 | ⬜ 待执行 | 问卷外置，禁止任何概率表述 |
-| D7.prompt.txt | D7 双模式前端 | ⬜ | 待写 |
+| [D6.prompt.txt](D6.prompt.txt) | D6 科普 + 症状自查 | ✅ 已执行 | 114 测试全绿，问卷与话术均外置 |
+| [D7.prompt.txt](D7.prompt.txt) | D7 双模式静态前端 | ⬜ 待执行 | 零构建、零 CDN，断网可用 |
+| D8.prompt.txt | D8 物料生成 + 培训考核 | ⬜ | 待写 |
 
 ---
 
