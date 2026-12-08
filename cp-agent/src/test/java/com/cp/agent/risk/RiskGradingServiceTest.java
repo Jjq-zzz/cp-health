@@ -3,8 +3,11 @@ package com.cp.agent.risk;
 import com.cp.common.constant.Disclaimer;
 import com.cp.common.enums.RiskLevel;
 import com.cp.knowledge.StandardsLoader;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -121,8 +124,17 @@ class RiskGradingServiceTest {
     }
 
     @Test
-    void refusesUnverifiedRepositoryLimit() throws IOException {
-        var envelope = RiskAgent.load(root.resolve("data")).assess(new RiskInput("COAL", 12.0, 1.4, "I"));
+    void refusesUnverifiedLimit(@TempDir Path directory) throws IOException {
+        var json = new ObjectMapper();
+        var fixture = json.readTree(root.resolve("data/params.json").toFile());
+        var silica = (ObjectNode) fixture.at("/dustLimits/silicaDust");
+        silica.put("verified", false);
+        silica.put("amendmentChecked", false);
+        var file = directory.resolve("params.json");
+        json.writeValue(file.toFile(), fixture);
+        var grading = new RiskGradingService(RiskParameters.load(file));
+        var corpus = new StandardsLoader(root.resolve("data/standards")).load();
+        var envelope = new RiskAgent(grading, corpus).assess(new RiskInput("COAL", 12.0, 1.4, "I"));
         assertEquals("UNDETERMINED", envelope.facts().get("grade"));
         assertEquals("", envelope.facts().get("pcTwa"));
         assertTrue(envelope.answer().contains("限值还需核对"));

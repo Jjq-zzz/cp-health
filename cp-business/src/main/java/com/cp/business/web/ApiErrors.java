@@ -23,7 +23,14 @@ public final class ApiErrors {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorBody> unexpected(Exception exception) {
-        LoggerFactory.getLogger(ApiErrors.class).error("请求处理异常，类型={}", exception.getClass().getSimpleName());
+        // 只打类型会让线上问题变成黑盒：类型=UncategorizedSQLException 看不出是哪条 SQL、
+        // 什么原因。这里补上根因消息（不含请求体与密钥），便于定位。
+        Throwable root = exception;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        LoggerFactory.getLogger(ApiErrors.class).error("请求处理异常，类型={}，根因={}：{}",
+                exception.getClass().getSimpleName(), root.getClass().getSimpleName(), root.getMessage());
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).contentType(MediaType.APPLICATION_JSON).body(unavailable());
     }
 

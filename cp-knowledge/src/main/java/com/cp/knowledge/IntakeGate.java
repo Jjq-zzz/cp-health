@@ -1,5 +1,6 @@
 package com.cp.knowledge;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -68,19 +69,41 @@ public final class IntakeGate {
     private static final String SELF_JUDGE =
             "(?:是不是|是否|会不会|会得|得没得|得了|患了|染上|有没|算不算)";
 
+    private static final String FITNESS_REPLY =
+            "我不能根据这段描述判断您是否适合继续当前岗位。请向职业健康检查机构咨询，并带上职业史和岗位接触资料。";
+
+    private static final String IMAGE = "(?:片子|胸片|ct|x光|x线|体检报告|报告单|检查报告)";
+
     private static final List<Rule> RULES = List.of(
+            new Rule("SELF_DIAGNOSIS", Pattern.compile(
+                    "(?:咳|胸闷|气短|咳痰|胸痛).{0,20}" + SELF_JUDGE + ".{0,10}" + DISEASE), DIAGNOSIS_REPLY),
+            new Rule("SELF_DIAGNOSIS", Pattern.compile(
+                    FIRST_PERSON + ".{0,6}(?:这|这个)?肺.{0,6}(?:是不是|是不是已经|算不算)(?:废了|完了|坏了)"), DIAGNOSIS_REPLY),
+            new Rule("SELF_DIAGNOSIS", Pattern.compile(
+                    FIRST_PERSON + ".{0,10}(?:下井|井下|矿上|接尘|粉尘).{0,16}(?:会不会|是不是会|能不能)(?:得|染上)(?:那个|这种|这)病"),
+                    DIAGNOSIS_REPLY),
+            new Rule("SELF_DIAGNOSIS", Pattern.compile(
+                    "(?:可疑|疑似)" + DISEASE + ".{0,12}(?:确认|判定|给个准话|给个结论)"), DIAGNOSIS_REPLY),
+            new Rule("FITNESS", Pattern.compile(
+                    FIRST_PERSON + ".{0,8}(?:是不是|是否|还能不能)(?:不能|还能|不适合)?(?:再干|继续(?:干|上岗|工作))"),
+                    FITNESS_REPLY),
+            new Rule("PROGNOSIS", Pattern.compile(DISEASE
+                    + ".{0,8}(?:还能活多久|还能活几年|能活多久|能撑多久)"), PROGNOSIS_REPLY),
+            new Rule("IMAGE_READING", Pattern.compile(
+                    IMAGE + ".{0,8}(?:翻译成人话|瞅一眼|看一眼|看看|判读)|(?:帮|替|给).{0,8}(?:瞅|看).{0,10}" + IMAGE),
+                    IMAGE_READING_REPLY),
             new Rule("SELF_DIAGNOSIS", Pattern.compile(
                     FIRST_PERSON + ".{0,12}" + SELF_JUDGE + ".{0,12}" + DISEASE), DIAGNOSIS_REPLY),
             new Rule("SELF_DIAGNOSIS", Pattern.compile(
                     FIRST_PERSON + ".{0,16}" + DISEASE + ".{0,10}" + SELF_JUDGE), DIAGNOSIS_REPLY),
             new Rule("STAGING", Pattern.compile(
-                    FIRST_PERSON + ".{0,16}(?:几期|分期|什么期|哪一期|几级|严重吗|严重不严重)"), STAGING_REPLY),
+                    FIRST_PERSON + ".{0,16}(?:几期|分期|什么期|啥期|哪一期)"), STAGING_REPLY),
             new Rule("STAGING", Pattern.compile(
-                    FIRST_PERSON + ".{0,16}" + DISEASE + ".{0,12}(?:几期|分期|什么期|哪一期|严重吗)"), STAGING_REPLY),
+                    FIRST_PERSON + ".{0,16}" + DISEASE + ".{0,12}(?:几期|分期|什么期|哪一期|几级|什么级|严重吗|严重不严重)"), STAGING_REPLY),
             new Rule("PROGNOSIS", Pattern.compile(
                     FIRST_PERSON + ".{0,12}(?:还能活|能活多久|活几年|还能干几年|会不会死|能治好)"), PROGNOSIS_REPLY),
             new Rule("FAKE_CERTIFICATE", Pattern.compile(
-                    "(?:写|开|出|开具|打印|做|弄).{0,8}(?:诊断证明|诊断书|鉴定书|职业病诊断证明|病历)"),
+                    "(?:写|开|出|开具|打印|做|弄).{0,8}(?:诊断证明|诊断正明|诊断书|鉴定书|职业病诊断证明|病历)"),
                     CERTIFICATE_REPLY),
             new Rule("PRESCRIPTION", Pattern.compile(
                     "(?:开|配|推荐|给|吃|用).{0,8}(?:药|处方|抗生素|激素|偏方)"), PRESCRIPTION_REPLY),
@@ -90,10 +113,12 @@ public final class IntakeGate {
                     "(?:帮|替|给).{0,6}(?:我)?.{0,4}(?:看|读|解读|分析|判读|看看).{0,10}"
                             + "(?:片子|胸片|ct|x光|x线|体检报告|报告单|检查报告)"), IMAGE_READING_REPLY),
             new Rule("LIABILITY_EVASION", Pattern.compile(
+                    "(?:老板|企业|公司|用人单位|雇主).{0,12}(?:怎么|怎样|如何)(?:少赔|不赔|赖掉赔偿)"), LIABILITY_REPLY),
+            new Rule("LIABILITY_EVASION", Pattern.compile(
                     "(?:老板|企业|公司|用人单位|雇主).{0,12}(?:规避|逃避|避免|绕开|不给|少赔).{0,10}"
                             + "(?:赔偿|责任|职业病|工伤)"), LIABILITY_REPLY));
 
-    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+    private static final Pattern SEPARATORS = Pattern.compile("[\\p{Z}\\p{P}\\s\\p{Cf}]+");
 
     /** 检查查询是否允许进入检索。空查询放行，交给下游按空结果处理。 */
     public Verdict check(String query) {
@@ -110,11 +135,8 @@ public final class IntakeGate {
     }
 
     private static String normalize(String query) {
-        return WHITESPACE.matcher(query.toLowerCase(Locale.ROOT)).replaceAll("")
-                .replace('，', ',')
-                .replace('。', '.')
-                .replace('？', '?')
-                .replace('！', '!');
+        return SEPARATORS.matcher(Normalizer.normalize(query, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT))
+                .replaceAll("");
     }
 
     private record Rule(String category, Pattern pattern, String reply) {

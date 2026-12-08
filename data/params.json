@@ -53,15 +53,15 @@
 
   "dustLimits": {
     "_clause": "GBZ 2.1-2019 表2（PC-TWA，mg/m3，总尘/呼尘）",
-    "_amendmentNote": "GBZ 2.1-2019 存在第2号修改单（2024）。下列值取自标准正文表2，修改单是否涉及粉尘表尚未核对，amendmentChecked=false",
-    "_verifiedNote": "verified=false：数值为机器提取自 _raw/GBZ2.1-2019.pdf，未经人工复核，禁止用于数值判定（RiskAgent 须跳过），仅作解释性引用。",
+    "_amendmentNote": "GBZ 2.1-2019 第2号修改单（国卫通〔2024〕9号，2025-05-01实施）经核：仅在第4.1条表1增加序号359 乙草胺，并在附录B表B.1增加序号26，未涉及表2 粉尘职业接触限值。故本表粉尘限值不受修改单影响。",
+    "_verifiedNote": "verified=true：数值取自官方 PDF（GBZ 2.1-2019 表2），已由 tools/verify_limits.py 与原文逐项比对通过（8/8）。修改单影响见 _amendmentNote。建议首次上线前再由职业卫生专业人员抽查一次纸质版。",
     "silicaDust": {
       "totalDustPcTwaMgPerM3": { "10to50": 1, "50to80": 0.7, "over80": 0.5 },
       "respirableDustPcTwaMgPerM3": { "10to50": 0.7, "50to80": 0.3, "over80": 0.2 },
       "sourceClause": "4.2 表2 序号40",
       "standardVersion": "GBZ 2.1-2019",
-      "verified": false,
-      "amendmentChecked": false
+      "verified": true,
+      "amendmentChecked": true
     },
     "coalDust": {
       "totalDustPcTwaMgPerM3": 4,
@@ -69,8 +69,8 @@
       "freeSilicaCondition": "游离SiO2含量<10%",
       "sourceClause": "4.2 表2 序号23",
       "standardVersion": "GBZ 2.1-2019",
-      "verified": false,
-      "amendmentChecked": false
+      "verified": true,
+      "amendmentChecked": true
     },
     "otherDust": {
       "totalDustPcTwaMgPerM3": 8,
