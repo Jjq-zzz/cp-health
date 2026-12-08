@@ -19,7 +19,7 @@ class ArchiveStartupProbeTest {
 
     @Test
     void rollsBackProbeRow(@TempDir Path folder, CapturedOutput output) throws Exception {
-        var source = database(folder);
+        var source = inMemoryDatabase();
         createTable(source);
         new ArchiveStartupProbe(source).check();
         try (var connection = source.getConnection(); var statement = connection.createStatement();
@@ -41,7 +41,7 @@ class ArchiveStartupProbeTest {
 
     @Test
     void missingSchemaIsReportedWithoutThrowing(@TempDir Path folder, CapturedOutput output) {
-        assertDoesNotThrow(() -> new ArchiveStartupProbe(database(folder)).check());
+        assertDoesNotThrow(() -> new ArchiveStartupProbe(inMemoryDatabase()).check());
         assertTrue(output.getAll().contains("档案库启动探测失败"));
         assertFalse(output.getAll().contains("档案库处于只读状态"));
     }
@@ -50,6 +50,14 @@ class ArchiveStartupProbeTest {
         try (var connection = source.getConnection(); var statement = connection.createStatement()) {
             statement.execute(TABLE);
         }
+    }
+
+    /** 内存库：避免把文件系统（临时目录权限、二次连接写权限）的不确定性混进探测逻辑本身的测试。 */
+    private static JdbcDataSource inMemoryDatabase() {
+        var source = new JdbcDataSource();
+        source.setURL("jdbc:h2:mem:probe_" + java.util.UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1");
+        source.setUser("sa");
+        return source;
     }
 
     private static JdbcDataSource database(Path directory) {
