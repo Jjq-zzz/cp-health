@@ -1,0 +1,12 @@
+cp:
+  llm:
+    base-url: ${CP_LLM_BASE_URL:}
+    model: ${CP_LLM_MODEL:}
+    timeout-seconds: ${CP_LLM_TIMEOUT_SECONDS:15}
+  knowledge:
+    dir: data/standards
+  risk:
+    params: data/params.json
+logging:
+  pattern:
+    level: "%5p traceId=%X{traceId}"

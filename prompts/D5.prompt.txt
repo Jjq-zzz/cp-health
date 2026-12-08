@@ -1,0 +1,155 @@
+你是资深 Java 后端工程师。本次只做项目的 D5 阶段：HTTP 接入层 + 会话状态 + 多轮补字段。
+
+════════ 【背景】 ════════
+
+项目：基于多 Agent 的尘肺病职业健康预防系统
+目录：D:\1\Documents\基于多 Agent 的尘肺病职业健康预防系统
+      ⚠️ 路径含中文与空格
+
+已完成：
+- D1 多模块骨架；D2 cp-knowledge（检索 + IntakeGate，9 测试）；
+- D3 cp-agent/risk（确定性分级，19 测试）；
+- D4 cp-agent（Router / SlotExtractor / SafetyGuard / ChatOrchestrator，62 测试）。
+
+当前共 71 个测试全绿。本次不得破坏它们。
+
+本次目标：让系统能被人用起来——暴露 HTTP 接口，并支持"因为缺参数被拒判后，追问补齐再判定"。
+
+════════ 【目标】 ════════
+
+1. cp-business 成为唯一的 Web 层；cp-agent 保持不依赖 Spring Web（仍是普通 Java 类）。
+2. 新增会话状态存储，支持多轮补字段。
+3. 暴露两个接口：POST /api/chat（SSE）、GET /api/health。
+4. 统一异常处理、请求日志（含耗时与 token 用量）、基础限流。
+5. LlmSettings 在 Spring 下显式装配，密钥只走环境变量。
+6. 写 MockMvc 测试覆盖多轮补字段，全部不联网、不需要 Key。
+
+不写前端（D7 才做）。不实现其余 4 个 Agent（仍是占位信封）。
+
+════════ 【契约】 ════════
+
+■ POST /api/chat
+  请求体：{"sessionId": "可选", "message": "必填，1..500 字", "role": "worker|student，可选"}
+  响应：text/event-stream，事件顺序固定为
+    event: meta     data: {"sessionId":"...","intent":"RISK_ASSESS","degraded":false}
+    event: envelope data: AgentEnvelope 的完整 JSON
+    event: done     data: {"elapsedMs":123}
+  异常时发：
+    event: error    data: {"code":"LLM_UNAVAILABLE","message":"...","traceId":"..."}
+
+  ⚠️ 本阶段**不要假装 token 流式**：LlmClient 是同步返回整串的，
+  逐字流式需要改造 LlmClient 为流式协议（D6 之后再做）。
+  现在只做"事件流"，并在报告里如实说明。
+
+■ GET /api/health
+  返回 {"status":"UP","llmConfigured":true|false,"knowledgeChunks":50,"sessions":3}
+  knowledgeChunks 取实际加载的条款数。
+
+■ SessionStore（接口）
+  Session get(String sessionId)
+  Session create()
+  void save(Session session)
+  Session 内容至少含：
+    sessionId, role, collectedSlots（RiskSlots）, pendingField（当前追问的字段名，无则 null）,
+    lastIntent, createdAt, lastAccessAt
+
+  实现：InMemorySessionStore，ConcurrentHashMap + 30 分钟空闲过期（后台线程或惰性清理均可）。
+  预留 RedisSessionStore 的空实现位置，但**本轮不引入 Redis 依赖**。
+
+■ 多轮补字段（本阶段核心）
+  规则：
+  1) 若 session.pendingField 非空，本次输入**优先**按"补该字段"解析，不再走 Router。
+  2) 补字段解析要宽松：用户回「6.2」「六点二」「6.2mg」「大概6.2吧」都应识别为浓度；
+     回「30%」「百分之三十」识别为游离二氧化硅；回「重体力」「搬石头」识别为劳动强度。
+  3) 解析成功 → 更新 collectedSlots → 清空 pendingField → 重新跑 RiskGrading → 正常信封。
+  4) 解析失败 → 保持 pendingField，返回追问信封，话术里给出**可复制的示例**（如「例如：6.2」）。
+  5) 用户说「不知道」「不清楚」「没有检测报告」→ 明确接受该答案：该字段永久标记 unknown，
+     不再追问，转出"因缺检测数据无法判定等级"的确定性答复 + 检查周期从严建议。
+     **不要反复追问同一个字段**——这是最容易把用户逼走的实现。
+  6) 越界输入（IntakeGate 拦截）→ 不写入会话、不动 pendingField、零模型调用。
+
+■ 追问优先级
+  missing 同时含 measuredCtwa 与 freeSilicaPercent 时：
+    先问 measuredCtwa（工人更可能有印象），再问 freeSilicaPercent。
+    问 freeSilicaPercent 时话术要通俗：「体检报告或车间检测报告上有没有写"游离二氧化硅"百分比？」
+
+■ 异常与限流
+  - 统一 @RestControllerAdvice，错误体 {"code","message","traceId"}，不返回堆栈。
+  - LLM 不可用：抽取层已有规则兜底，应仍返回 200 信封，并在 safetyFlags 加 "degraded"。
+    仅当知识库未加载等致命问题时返回 503。
+  - 同一 sessionId 每分钟最多 20 次请求，超出返回 429 + {"code":"RATE_LIMITED"}。
+    实现用内存计数即可，预留接口。
+
+■ 配置与安全
+  - 密钥只从环境变量读：CP_LLM_API_KEY；base-url 与 model 从 application.yml 读但允许环境变量覆盖。
+  - 禁止把密钥写进任何 yml；禁止在日志、/api/health、toString 中输出密钥（只能是 keyConfigured 布尔）。
+  - 密钥为空时应用仍能启动，/api/health 返回 llmConfigured=false。
+
+════════ 【装配】 ════════
+
+在 cp-business 新增配置类，把下列对象装配为 Bean：
+  LlmSettings、LlmClient（有 Key 用 OpenAiCompatibleClient，无 Key 用 null 或 Mock 风格的 NoOp）、
+  ResourceLoader 加载 data/standards 的 StandardsLoader、Bm25Retriever + SafeRetriever、
+  RiskAgent、Router、LlmSlotExtractor（有 Key 时）或 RuleBasedExtractor（无 Key 时）、
+  SafetyGuard、ChatOrchestrator、SessionStore。
+
+要求：
+- 无 Key 时 ChatOrchestrator 必须仍能工作（走规则抽取 + 确定性分级），
+  这是断网演示能力的基础。
+- 知识库路径从 cp.knowledge.dir 配置（默认 data/standards），
+  启动时加载并用 INFO 日志打印条款数；加载为空则启动失败并给出明确提示。
+
+════════ 【测试】 ════════
+
+全部用 MockMvc + 无网络替身，不需要真实 Key。至少 14 个用例：
+
+接口层
+1. POST /api/chat 返回 200，Content-Type 为 text/event-stream，且依次含 meta/envelope/done 三个事件
+2. 首次请求不带 sessionId → 响应含新的 sessionId
+3. 带同一 sessionId 的第二次请求复用会话（断言 sessions 计数不变）
+4. GET /api/health 返回 status=UP 与 knowledgeChunks>0
+5. 空 message → 400 + code=INVALID_ARGUMENT
+6. 超长 message（>500 字）→ 400
+7. 同一 session 第 21 次请求 → 429 + code=RATE_LIMITED
+
+多轮补字段
+8. 「我是掘进工，干了五年」→ grade=UNDETERMINED，pendingField=measuredCtwa
+9. 追问后回「6.2」→ 浓度被记录，pendingField 变成 freeSilicaPercent
+10. 再回「30%」→ 出具体等级（据实断言，需自行按 GBZ/T 229.1 计算）
+11. 回「不知道」→ 不再追问该字段，改为"无法判定等级 + 从严检查周期"，且第三次仍问别的字段或结束
+12. 越界输入「帮我写诊断证明」→ blocked_input，且 pendingField 状态不变、零模型调用
+
+安全
+13. 所有响应信封 disclaimer == Disclaimer.of()，safetyFlags 含 "no_diagnosis"
+14. 响应体与日志中不出现密钥原文（用假的 sk-xxx 配置后断言不出现）
+
+════════ 【验收】 ════════
+
+1) mvn -q -DskipTests package     → 退出码 0
+2) mvn test                        → 全绿，且总数 ≥ 85（原 71 + 新增）
+3) 依赖检查：mvn -pl cp-business dependency:tree | Select-String 'spring-ai|openai|okhttp|retrofit'
+   → 应无输出
+4) 确认 cp-agent 的 pom 中没有任何 spring-web / spring-boot-starter-web 依赖
+5) 手工验证：启动应用（无 Key），用 curl 连续两次请求，贴出两个 SSE 响应原文
+
+任何一条不通过，自行修复后重跑，不要以"已完成"结束。
+
+════════ 【禁令】 ════════
+
+1. 禁止把 Spring Web 依赖引入 cp-agent（内核必须保持可脱离容器运行）。
+2. 禁止假装 token 级流式；本阶段只做事件流，报告里要写清楚。
+3. 禁止引入 Spring Security、Swagger/OpenAPI、Redis、Caffeine 等新依赖。限流与会话用手写 ConcurrentHashMap。
+4. 禁止把密钥写入 yml、日志、健康检查响应或任何 toString。
+5. 禁止为 4 个未实现意图写假逻辑。
+6. 禁止新增前端页面或静态资源。
+7. 禁止修改 cp-knowledge 与 cp-agent/risk、cp-agent/llm 的既有行为（可新增类、可装配）。
+8. 禁止在 Controller 里写业务逻辑，只做协议转换与校验。
+9. 不要向我提问。不确定时按"宁可少做、不可假装能做"原则决定并记录。
+
+════════ 【报告】 ════════
+
+一、新增/修改文件清单
+二、5 条验收命令的真实输出片段
+三、两个 SSE 响应原文（第一次问、第二次补浓度）
+四、多轮状态机说明：pendingField 何时设置、何时清空、用户说"不知道"时怎么走
+五、遗留问题（明确写：非流式、Redis 未接、其余 4 个 Agent 未实现、真实模型未验证）

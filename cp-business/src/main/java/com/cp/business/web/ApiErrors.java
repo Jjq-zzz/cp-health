@@ -1,0 +1,36 @@
+package com.cp.business.web;
+
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+public final class ApiErrors {
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ErrorBody> handle(ApiException exception) {
+        return ResponseEntity.status(exception.status()).contentType(MediaType.APPLICATION_JSON).body(
+                new ErrorBody(exception.code(), exception.getMessage(), RequestMetrics.traceId()));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorBody> invalidJson() {
+        return handle(new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "请求体必须是有效的 JSON。"));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorBody> unexpected(Exception exception) {
+        LoggerFactory.getLogger(ApiErrors.class).error("请求处理异常，类型={}", exception.getClass().getSimpleName());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).contentType(MediaType.APPLICATION_JSON).body(unavailable());
+    }
+
+    static ErrorBody unavailable() {
+        return new ErrorBody("SERVICE_UNAVAILABLE", "服务暂时不可用，请稍后再试。", RequestMetrics.traceId());
+    }
+
+    public record ErrorBody(String code, String message, String traceId) {
+    }
+}

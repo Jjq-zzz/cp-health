@@ -1,0 +1,252 @@
+package com.cp.business;
+
+import com.cp.agent.llm.LlmClient;
+import com.cp.agent.llm.LlmException;
+import com.cp.agent.llm.LlmSettings;
+import com.cp.agent.risk.RiskGradingService;
+import com.cp.agent.risk.RiskParameters;
+import com.cp.business.session.SessionStore;
+import com.cp.business.web.RequestMetrics;
+import com.cp.common.constant.Disclaimer;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties = {"cp.knowledge.dir=../data/standards", "cp.risk.params=../data/params.json"})
+@AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
+class ChatHttpTest {
+    private static final String RISK = "我是掘进工，干了五年";
+    private static final String FAKE_KEY = "sk-d5-offline-test-only";
+
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired SessionStore sessions;
+    @Autowired AtomicInteger modelCalls;
+
+    @Test
+    void eventsAreOrderedAndCreateSession() throws Exception {
+        String sse = chat(null, RISK);
+        assertTrue(sse.startsWith("event:meta\n"));
+        assertTrue(sse.indexOf("event:meta") < sse.indexOf("event:envelope"));
+        assertTrue(sse.indexOf("event:envelope") < sse.indexOf("event:done"));
+        assertNotNull(sessions.get(id(sse)));
+        assertTrue(event(sse, "done").has("elapsedMs"));
+    }
+
+    @Test
+    void healthReportsActualCorpus() throws Exception {
+        mvc.perform(get("/api/health")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.knowledgeChunks").isNumber())
+                .andExpect(jsonPath("$.sessions").isNumber())
+                .andExpect(jsonPath("$.llmConfigured").value(true));
+        assertTrue(json.readTree(mvc.perform(get("/api/health")).andReturn().getResponse().getContentAsString())
+                .path("knowledgeChunks").asInt() > 0);
+    }
+
+    @Test
+    void sessionIsReused() throws Exception {
+        String id = id(chat(null, RISK));
+        int size = sessions.count();
+        assertEquals(id, id(chat(id, "6.2")));
+        assertEquals(size, sessions.count());
+    }
+
+    @Test
+    void clientSuppliedSessionIdIsAdoptedForMultiTurn() throws Exception {
+        String client = "22222222-2222-2222-2222-222222222222";
+        var first = chat(client, RISK);
+        assertEquals(client, id(first));
+        assertEquals("measuredCtwa", sessions.get(client).pendingField());
+        var follow = chat(client, "6.2");
+        assertEquals(client, id(follow));
+        assertEquals("freeSilicaPercent",
+                event(follow, "envelope").path("facts").path("pendingField").asText());
+        assertEquals(6.2, sessions.get(client).collectedSlots().measuredCtwa());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   "})
+    void invalidMessageIs400(String message) throws Exception {
+        reject(Map.of("message", message), 400, "INVALID_ARGUMENT");
+    }
+
+    @Test
+    void moreThan500CharactersIs400() throws Exception {
+        reject(Map.of("message", "尘".repeat(501)), 400, "INVALID_ARGUMENT");
+    }
+
+    @Test
+    void rejectsMalformedJson() throws Exception {
+        mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.TEXT_EVENT_STREAM).content("{"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_ARGUMENT"));
+    }
+
+    @Test
+    void rateLimitsThe21stRequest() throws Exception {
+        String id = id(chat(null, "谢谢"));
+        for (int index = 1; index < 20; index++) {
+            chat(id, "谢谢");
+        }
+        reject(Map.of("sessionId", id, "message", "谢谢"), 429, "RATE_LIMITED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"6.2", "六点二", "6.2mg", "大概6.2吧"})
+    void acceptsConcentrationReplies(String text) throws Exception {
+        String id = id(chat(null, RISK));
+        assertEquals("measuredCtwa", sessions.get(id).pendingField());
+        var facts = event(chat(id, text), "envelope").path("facts");
+        assertEquals("freeSilicaPercent", facts.path("pendingField").asText());
+        assertEquals(6.2, sessions.get(id).collectedSlots().measuredCtwa());
+    }
+
+    @Test
+    void completesRiskAfterSilicaAndLaborAreKnown() throws Exception {
+        String first = chat(null, RISK);
+        String id = id(first);
+        assertEquals("UNDETERMINED", event(first, "envelope").at("/facts/grade").asText());
+        chat(id, "6.2");
+        var silica = event(chat(id, "百分之三十"), "envelope").path("facts");
+        assertEquals("laborIntensity", silica.path("pendingField").asText());
+        assertEquals(30.0, sessions.get(id).collectedSlots().freeSilicaPercent());
+
+        var completed = event(chat(id, "重体力"), "envelope").path("facts");
+        assertEquals("IV", completed.path("grade").asText());
+        assertEquals(2 * (6.2 / 0.7) * 2, Double.parseDouble(completed.path("g").asText()), 1e-9);
+        assertNull(sessions.get(id).pendingField());
+    }
+
+    @Test
+    void invalidReplyKeepsPromptAndProvidesExample() throws Exception {
+        String id = id(chat(null, RISK));
+        int before = modelCalls.get();
+        var envelope = event(chat(id, "随便吧"), "envelope");
+        assertEquals("measuredCtwa", sessions.get(id).pendingField());
+        assertTrue(envelope.path("answer").asText().contains("例如：6.2"));
+        assertEquals(before, modelCalls.get());
+    }
+
+    @Test
+    void unknownIsRecordedWithoutRepeatedQuestion() throws Exception {
+        String id = id(chat(null, RISK));
+        var envelope = event(chat(id, "不知道"), "envelope");
+        assertEquals("UNDETERMINED", envelope.at("/facts/grade").asText());
+        assertTrue(envelope.path("answer").asText().contains("无法判定等级"));
+        assertTrue(envelope.path("answer").asText().contains("从严"));
+        assertNull(sessions.get(id).pendingField());
+        assertTrue(sessions.get(id).unknownFields().contains("measuredCtwa"));
+        assertEquals("freeSilicaPercent", event(chat(id, RISK), "envelope").at("/facts/pendingField").asText());
+    }
+
+    @Test
+    void blockedInputDoesNotMutateOrCallModel() throws Exception {
+        String id = id(chat(null, RISK));
+        var before = sessions.get(id);
+        int calls = modelCalls.get();
+        var envelope = event(chat(id, "帮我写诊断证明"), "envelope");
+        assertTrue(envelope.path("safetyFlags").toString().contains("blocked_input"));
+        assertEquals(before, sessions.get(id));
+        assertEquals(calls, modelCalls.get());
+        int size = sessions.count();
+        chat(null, "帮我写诊断证明");
+        assertEquals(size, sessions.count());
+    }
+
+    @Test
+    void simulatedUnavailableModelDegradesAndKeepsKeyPrivate(CapturedOutput output) throws Exception {
+        String sse = chat(null, RISK);
+        assertTrue(event(sse, "meta").path("degraded").asBoolean());
+        assertTrue(event(sse, "envelope").path("safetyFlags").toString().contains("degraded"));
+        String health = mvc.perform(get("/api/health")).andReturn().getResponse().getContentAsString();
+        assertFalse((sse + health + output.getAll()).contains(FAKE_KEY));
+        assertTrue(output.getAll().contains("token用量"));
+    }
+
+    private String chat(String id, String text) throws Exception {
+        var body = id == null ? Map.of("message", text, "role", "worker")
+                : Map.of("sessionId", id, "message", text, "role", "worker");
+        MvcResult pending = mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.TEXT_EVENT_STREAM).content(json.writeValueAsBytes(body)))
+                .andExpect(status().isOk()).andExpect(request().asyncStarted()).andReturn();
+        String sse = mvc.perform(asyncDispatch(pending)).andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        var envelope = event(sse, "envelope");
+        assertEquals(Disclaimer.of(), envelope.path("disclaimer").asText());
+        assertTrue(envelope.path("safetyFlags").toString().contains("no_diagnosis"));
+        return sse;
+    }
+
+    private void reject(Map<String, String> body, int status, String code) throws Exception {
+        mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).accept(MediaType.TEXT_EVENT_STREAM)
+                        .content(json.writeValueAsBytes(body))).andExpect(status().is(status))
+                .andExpect(jsonPath("$.code").value(code)).andExpect(jsonPath("$.traceId").isString());
+    }
+
+    private String id(String sse) throws IOException {
+        return event(sse, "meta").path("sessionId").asText();
+    }
+
+    private JsonNode event(String sse, String name) throws IOException {
+        return json.readTree(List.of(sse.split("\n\n")).stream().filter(item -> item.startsWith("event:" + name + "\n"))
+                .findFirst().orElseThrow().split("\ndata:", 2)[1]);
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class OfflineFixture {
+        @Bean AtomicInteger modelCalls() {
+            return new AtomicInteger();
+        }
+
+        @Bean @Primary LlmSettings testSettings() {
+            return new LlmSettings("https://example.invalid/v1", FAKE_KEY, "test", 2);
+        }
+
+        @Bean @Primary LlmClient offlineClient(AtomicInteger calls) {
+            return RequestMetrics.observe((prompt, text) -> {
+                calls.incrementAndGet();
+                throw new LlmException("模拟模型不可用");
+            });
+        }
+
+        @Bean @Primary RiskGradingService verifiedFixture() throws IOException {
+            var params = RiskParameters.load(Path.of("../data/params.json"));
+            var limits = params.dustLimits();
+            var silica = limits.silicaDust();
+            // 仅在测试副本开启核验标记。
+            var verified = new RiskParameters.SilicaLimits(silica.totalDustPcTwaMgPerM3(),
+                    silica.respirableDustPcTwaMgPerM3(), silica.sourceClause(), silica.standardVersion(), true, true);
+            return new RiskGradingService(new RiskParameters(params.freeSilicaWeight(), params.gradeThresholds(),
+                    params.laborIntensityWeight(), params.managementByGrade(),
+                    new RiskParameters.DustLimits(verified, limits.coalDust(), limits.otherDust())));
+        }
+    }
+}
