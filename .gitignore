@@ -5,10 +5,10 @@ target/
 # 原始 PDF 语料（体积大、含整本标准，不入库；引用见各 md 的 source/pdf 字段）
 data/standards/_raw/
 
-# 工具临时脚本
+# 工具目录的临时脚本（保留 pdf2txt.py 与 verify_standards.py）
 *.pyc
 __pycache__/
-tools/*.py
+tools/_tmp_*.py
 
 # IDE
 .idea/

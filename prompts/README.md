@@ -4,8 +4,11 @@
 |---|---|---|---|
 | [D1.prompt.txt](D1.prompt.txt) | D1 脚手架 | ✅ 已执行 | 纯提示词，直接喂 Codex |
 | [D1-scaffold-codex.md](D1-scaffold-codex.md) | D1 | ✅ | 用法说明 + 通用六段框架 + 翻车补救话术 |
-| [D2.prompt.txt](D2.prompt.txt) | D2 检索模块 | ⬜ 待执行 | 纯提示词 |
-| D3.prompt.txt | D3 补语料至 20 条 + 拒答阈值调优 | ⬜ | 待写 |
+| [D2.prompt.txt](D2.prompt.txt) | D2 检索模块 | ✅ 已执行 | 9 个测试全绿，正/负样本各 8 条 100% |
+| [D3.prompt.txt](D3.prompt.txt) | D3 岗位风险分级 | ✅ 已执行 | 28 测试全绿（9 + 19），确定性内核 |
+| [D4.prompt.txt](D4.prompt.txt) | D4 路由 + 槽位抽取 + 输出安全层 | ✅ 已执行 | 71 测试全绿（修了 Mockito 替身问题） |
+| [D5.prompt.txt](D5.prompt.txt) | D5 HTTP 接口 + 会话 + 多轮补字段 | ⬜ 待执行 | 事件流，不假装 token 流 |
+| D6.prompt.txt | D6 科普 / 自查两个 Agent | ⬜ | 待写 |
 
 ---
 

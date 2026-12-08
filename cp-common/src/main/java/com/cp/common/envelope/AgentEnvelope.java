@@ -3,6 +3,7 @@ package com.cp.common.envelope;
 import com.cp.common.enums.RiskLevel;
 
 import java.util.List;
+import java.util.Map;
 
 public record AgentEnvelope(
         String agent,
@@ -11,6 +12,7 @@ public record AgentEnvelope(
         List<Action> actions,
         RiskLevel riskLevel,
         String disclaimer,
-        List<String> safetyFlags
+        List<String> safetyFlags,
+        Map<String, String> facts
 ) {
 }

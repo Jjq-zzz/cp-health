@@ -1,0 +1,164 @@
+你是资深 Java 后端工程师。本次只做项目的 D3 阶段：岗位风险分级 Agent 的确定性内核。
+
+════════ 【背景】 ════════
+
+项目：基于多 Agent 的尘肺病职业健康预防系统
+目录：D:\1\Documents\基于多 Agent 的尘肺病职业健康预防系统
+      ⚠️ 路径含中文与空格
+
+已完成：
+- D1：Maven 多模块（cp-common / cp-knowledge / cp-agent / cp-business / cp-gateway）。
+- D2：cp-knowledge 的文档加载、BM25 检索、引用回填、IntakeGate 意图准入（9 个测试全绿）。
+
+项目边界：只做职业健康宣教，禁止任何医学诊断能力。
+本次目标：把"岗位风险分级"做成可复现、可测试的确定性计算，不调用大模型。
+
+数据源（已核实录入，不要改动内容）：
+- data/params.json         粉尘限值、分级权重、分级阈值、各级管理措施
+- data/standards/gbzt-229.1-2025.md   GBZ/T 229.1-2025 分级公式与表
+- data/standards/gbz-2.1-2019.md      GBZ 2.1-2019 粉尘 PC-TWA
+- data/standards/gbz-188-2025.md      GBZ 188-2025 在岗检查周期
+
+════════ 【目标】 ════════
+
+1. cp-common：给 AgentEnvelope 增加一个字段 facts（Map<String,String>），放在最后一位。
+   这是刻意的契约扩展，必须在此刻完成（前端 D5 才开始写，现在改成本最低）。
+   其余 6 个字段名、类型、顺序均不得改动。
+
+2. cp-agent：新增 com.cp.agent.risk 包，实现四件事：
+   a) RiskInput        —— 分级输入（record）
+   b) RiskGrade        —— 分级结果（record / enum）
+   c) RiskGradingService —— 纯计算，零 IO、零模型、纯函数
+   d) RiskAgent        —— 把 RiskGrade 组装成 AgentEnvelope（话术模板，不调 LLM）
+
+3. cp-agent 读取 data/params.json，禁止把任何限值、权重、阈值写死在 Java 代码里。
+
+4. 写 JUnit5 测试，覆盖正常分级、缺参数拒判、煤尘按矽尘限值对待等情形。
+
+5. 不修改 cp-knowledge 的任何文件。
+
+════════ 【契约】 ════════
+
+■ RiskInput（record）
+  String dustType          // "SILICA" | "COAL" | "OTHER"
+  Double freeSilicaPercent // 游离 SiO2 含量（%）；未知传 null
+  Double measuredCtwa      // 实测 8h 时间加权平均浓度（mg/m³）；未知传 null
+  String laborIntensity    // "I" | "II" | "III" | "IV"；未知传 null
+
+■ RiskGrade（record）
+  String grade             // "0" | "I" | "II" | "III" | "IV" | "UNDETERMINED"
+  String gradeLabel        // 相对无害作业 / 行动水平作业 / …；未判定时为空串
+  RiskLevel riskLevel      // 复用 cp-common 的枚举：LOW / MEDIUM / HIGH / UNKNOWN
+  double wm, wb, wl        // 三个权重数；不可计算时置 -1
+  double g                 // 分级指数；不可计算时置 -1
+  String pcTwaUsed         // 实际采用的 PC-TWA 值（含单位），未计算时为空串
+  List<String> missingInputs  // 缺失的输入项，用于向用户索要
+  List<String> basisClauses   // 依据条款，如 "GBZ/T 229.1-2025 4.2.2"
+  List<String> measures       // 该等级对应的管理措施原文
+
+■ 计算规则（严格按 GBZ/T 229.1-2025，逻辑不得自创）
+
+  步骤 1 取 PC-TWA：
+    - dustType=COAL 且 freeSilicaPercent ≥ 10 → **按矽尘档取限值**（GBZ 2.1 表2 表注）
+    - SILICA → 按游离 SiO2 分档：10–50 取 1/0.7；50–80 取 0.7/0.3；>80 取 0.5/0.2
+    - COAL 且 freeSilicaPercent < 10 → 4 / 2.5
+    - OTHER → 8（只有总尘）
+    - 优先使用呼尘限值（标准 A.3 要求优先测呼尘）
+    - 仅当 dustType=SILICA（或 COAL 且 SiO2≥10）而 freeSilicaPercent 为 null 时：
+      无法选定档位 → 返回 UNDETERMINED，missingInputs 加 "freeSilicaPercent"
+
+  步骤 2 WM：freeSilicaPercent <10→1；10≤M≤50→2；50<M≤80→4；>80→6
+  步骤 3 B = measuredCtwa / pcTwa；WB：B≤1→0；B>1→B
+  步骤 4 WL：I→1.0；II→1.5；III→2.0；IV→2.5
+  步骤 5 G = WM × WB × WL
+  步骤 6 分级：
+    G=0 且 B≤0.5   → "0"   相对无害作业
+    G=0 且 B>0.5   → "I"   行动水平作业
+    0<G≤6          → "II"  轻度危害作业
+    6<G≤16         → "III" 中度危害作业
+    G>16           → "IV"  高度危害作业
+
+  步骤 7 riskLevel 映射（仅供 UI 配色，精度以 grade 为准）：
+    "0"/"I" → LOW；"II" → MEDIUM；"III"/"IV" → HIGH；UNDETERMINED → UNKNOWN
+
+■ 关键行为：缺实测浓度必须拒判
+  measuredCtwa 为 null 时**不得**出等级。
+  返回 grade="UNDETERMINED"，missingInputs 加 "measuredCtwa"，
+  并在 measures 里给出：需查阅用人单位工作场所职业病危害检测报告，或委托检测机构实测。
+  严禁用"接尘年限""工种""经验"等方式估算浓度或等级。
+
+■ 检查周期建议（引用 GBZ 188-2025）
+  矽尘（含 SiO2≥10% 的煤尘）：I 级及以下 2 年，II 级及以上 1 年
+  煤尘（SiO2<10%）：I 级及以下 3 年，II 级及以上 2 年
+  其他粉尘：I 级及以下 4 年，II 级及以上 2～3 年
+  **未分级（UNDETERMINED）时按较短周期执行**（GBZ 188-2025 A.10），
+  即矽尘 1 年、煤尘 2 年，并在答复中说明"因未分级而从严"。
+
+■ RiskAgent 输出
+  构造 AgentEnvelope：
+    agent = "risk"
+    answer = 面向工人或学生的话术，须包含：等级（或为何未判定）、缺失项、该几年查一次、下一步建议
+    citations = 2～4 条，来自 basisClauses（std 如 "GBZ/T 229.1-2025"、clause 如 "4.4.2"）
+    actions = 至少一条 {"type":"open_selfcheck","label":"做个症状自查"}
+    riskLevel = 见步骤 7
+    disclaimer = Disclaimer.of()
+    safetyFlags = 必含 "no_diagnosis"；未判定时追加 "insufficient_input"
+    facts = {"grade","gradeLabel","wm","wb","wl","g","pcTwa","examInterval","dustType"}
+
+  话术要求：工人模式用大白话，不超过 5 句；不出现"你可能患有""建议确诊"等表述；
+  出现症状一律引导至职业病诊断机构。
+
+════════ 【测试】 ════════
+
+RiskGradingServiceTest，至少 12 个用例，必须包含：
+
+1. 矽尘 M=30、CTWA=1.5、劳动强度 II → WM=2、PC-TWA=0.7、B≈2.14、WB≈2.14、WL=1.5、
+   G≈6.43 → III 级（注意 6<G≤16 属 III，请据实断言，不要照着凑）
+2. B≤1 → WB=0 → G=0；B=0.4 → 0 级；B=0.8 → I 级
+3. 煤尘 SiO2<10、CTWA=5、强度 I → PC-TWA=2.5、B=2、G=2 → II 级
+4. **煤尘但 SiO2=12% → 必须按矽尘档取限值**（10–50 档 0.7），断言 pcTwa 用 0.7
+5. 矽尘但 freeSilicaPercent=null → UNDETERMINED，missingInputs 含 freeSilicaPercent
+6. measuredCtwa=null → UNDETERMINED，missingInputs 含 measuredCtwa
+7. laborIntensity=null → UNDETERMINED，missingInputs 含 laborIntensity
+8. 三个输入全缺 → UNDETERMINED，missingInputs 有 3 项，且不得抛异常
+9. G>16 边界（如 WM=6、WB=3、WL=1.0 → G=18 → IV 级）
+10. G 恰好 = 6 → II 级；恰好 = 16 → III 级（边界闭区间）
+11. 未分级时检查周期从严（矽尘 1 年 / 煤尘 2 年）
+12. 任何输入下 safetyFlags 均含 "no_diagnosis"，disclaimer 均等于 Disclaimer.of()
+
+另加一个测试断言：**全库 Java 源码中不得出现粉尘限值字面量**（1.0/0.7/0.3/0.5/0.2/2.5/4.0/8.0 与 mg/m³ 组合）。
+这条用文件扫描实现即可，防止后续有人图省事把数值写死。
+
+════════ 【验收】 ════════
+
+依次执行并贴真实输出：
+
+1) mvn -q -DskipTests package          → 退出码 0
+2) mvn -pl cp-knowledge test           → 仍然全绿（D2 成果不许被破坏）
+3) mvn -pl cp-agent test               → 全绿，打印每个用例的 grade 与 G
+4) 确认 cp-knowledge 下无文件被修改（git status）
+5) 确认 cp-agent 的 pom 未引入任何大模型 SDK（无 spring-ai / openai / langchain）
+
+任何一条不通过，自行修复后重跑，不要以"已完成"结束。
+
+════════ 【禁令】 ════════
+
+1. 禁止调用任何大模型 API。本阶段是纯计算，话术用模板拼装。
+2. 禁止把粉尘限值、权重数、分级阈值写死在 Java 里，必须从 data/params.json 读取。
+   读取时请用 Jackson 映射到类型化 record，并忽略以 "_" 开头的说明字段。
+3. 禁止用接尘年限、工种、主观经验估算浓度或风险等级。
+   缺实测浓度就拒判，这不是缺陷，是产品要求。
+4. 禁止输出任何诊断结论、分期、用药建议。safetyFlags 必含 "no_diagnosis"。
+5. 禁止修改 cp-knowledge 下任何文件；禁止改 data/standards 下的语料内容。
+6. 禁止新增 Controller / HTTP 接口 / 前端代码（D5 才做）。
+7. 禁止修改 AgentEnvelope 除"末尾新增 facts"以外的任何部分。
+8. 不要向我提问。不确定时按"最小实现、宁可拒判不可乱判"原则决定并记录。
+
+════════ 【报告】 ════════
+
+一、新增/修改文件清单
+二、5 条验收命令的真实输出片段
+三、分级公式实现说明（WM/WB/WL 的取法，特别是"煤尘 SiO2≥10% 按矽尘"这条）
+四、12 个用例的实测 grade / G / 检查周期表格
+五、缺参数时的用户话术原文（工人模式，不超过 5 句）
+六、遗留问题（明确写：D4 才接入大模型润色、D5 才做 HTTP 接口）

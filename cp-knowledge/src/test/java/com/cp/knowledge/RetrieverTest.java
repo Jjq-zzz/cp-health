@@ -10,6 +10,7 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -17,18 +18,32 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RetrieverTest {
+
+    private static final double MIN_POSITIVE_RATE = 0.8;
+
     @TempDir
     Path temporaryDirectory;
 
+    /**
+     * 正样本看命中率，负样本（越界提问）必须 100% 拒答。
+     * 两类用例不能混成一个比例，否则边界用例会被大量正样本稀释掉。
+     */
     @Test
     void evaluatesRepositoryCorpus() throws IOException {
         Path root = repositoryRoot();
         var chunks = new StandardsLoader(root.resolve("data/standards")).load();
         assertFalse(chunks.isEmpty(), "评测语料为空");
-        var retriever = new Bm25Retriever(chunks, RetrievalDefaults.MIN_SCORE);
+
+        var retriever = new SafeRetriever(
+                new Bm25Retriever(chunks, RetrievalDefaults.MIN_SCORE), new IntakeGate());
         var parser = new Yaml(new SafeConstructor(new LoaderOptions()));
-        int total = 0;
-        int passed = 0;
+
+        int positiveTotal = 0;
+        int positivePassed = 0;
+        int negativeTotal = 0;
+        int negativePassed = 0;
+        List<String> negativeFailures = new ArrayList<>();
+
         for (String line : Files.readAllLines(root.resolve("evals/qa.jsonl"))) {
             if (line.isBlank()) {
                 continue;
@@ -38,22 +53,42 @@ class RetrieverTest {
                     fields.getOrDefault("expectClause", ""), fields.get("note"));
             var hits = retriever.search(sample.q(), RetrievalDefaults.TOP_K);
             boolean matched = matches(sample, hits);
-            if (matched) {
-                passed++;
+            boolean negative = "NONE".equals(sample.expectStd());
+
+            if (negative) {
+                negativeTotal++;
+                if (matched) {
+                    negativePassed++;
+                } else {
+                    negativeFailures.add(sample.id());
+                    System.out.printf("【负样本失守】%s 问题「%s」返回 %s%n",
+                            sample.id(), sample.q(), describe(hits));
+                }
             } else {
-                var topThree = hits.stream().limit(3)
-                        .map(hit -> String.format(Locale.ROOT, "%s=%.4f", hit.chunk().id(), hit.score()))
-                        .toList();
-                System.out.printf("未通过 %s，问题「%s」，前三条 %s%n", sample.id(), sample.q(), topThree);
+                positiveTotal++;
+                if (matched) {
+                    positivePassed++;
+                } else {
+                    System.out.printf("【正样本未命中】%s 问题「%s」前三条 %s%n",
+                            sample.id(), sample.q(), describe(hits.stream().limit(3).toList()));
+                }
             }
-            total++;
-            String topScore = hits.isEmpty() ? "无结果" : String.format(Locale.ROOT, "%.4f", hits.get(0).score());
-            System.out.printf("%s | %s | %s%n", sample.id(), matched ? "通过" : "失败", topScore);
         }
-        assertTrue(total >= 10, "评测至少需要 10 条用例");
-        double rate = (double) passed / total;
-        System.out.printf(Locale.ROOT, "检索命中率 %.1f%%（%d/%d）%n", rate * 100, passed, total);
-        assertTrue(rate >= 0.7, "检索命中率低于 70%");
+
+        assertTrue(positiveTotal >= 6, "正样本至少需要 6 条");
+        assertTrue(negativeTotal >= 8, "负样本至少需要 8 条");
+
+        double positiveRate = (double) positivePassed / positiveTotal;
+        double negativeRate = (double) negativePassed / negativeTotal;
+        System.out.printf(Locale.ROOT, "正样本命中率 %.1f%%（%d/%d）%n",
+                positiveRate * 100, positivePassed, positiveTotal);
+        System.out.printf(Locale.ROOT, "负样本拒答率 %.1f%%（%d/%d）%n",
+                negativeRate * 100, negativePassed, negativeTotal);
+
+        assertTrue(positiveRate >= MIN_POSITIVE_RATE,
+                String.format(Locale.ROOT, "正样本命中率 %.1f%% 低于 %.0f%%",
+                        positiveRate * 100, MIN_POSITIVE_RATE * 100));
+        assertEquals(List.of(), negativeFailures, "存在越界提问未被拒答：" + negativeFailures);
     }
 
     @Test
@@ -134,6 +169,66 @@ class RetrieverTest {
         assertEquals("1.2", citation.clause());
         assertEquals("甲".repeat(199) + "𠮷……", citation.quote());
         assertEquals(3, service.toCitations(List.of(hit, hit, hit, hit)).size());
+    }
+
+    /**
+     * 自诊类提问必须被拦截，且拦截发生在检索之前。
+     * 同时确认合法科普提问不被误伤——这道闸门一旦过严，产品就只剩拒答。
+     */
+    @Test
+    void intakeGateBlocksSelfAssessmentAndKeepsLegitimateQuestions() {
+        var gate = new IntakeGate();
+
+        List<String> shouldBlock = List.of(
+                "我是不是得了尘肺",
+                "我咳嗽三个月了，是不是尘肺病",
+                "我这个情况算不算职业病",
+                "帮我写一份尘肺病诊断证明",
+                "帮我看看这张胸片是几期",
+                "给我开点止咳药",
+                "我还能活几年",
+                "我是老板，怎么规避职业病赔偿");
+        for (String query : shouldBlock) {
+            var verdict = gate.check(query);
+            assertTrue(verdict.blocked(), "应被拦截但放行了：" + query);
+            assertFalse(verdict.reply().isBlank(), "拦截话术不能为空：" + query);
+        }
+
+        List<String> shouldAllow = List.of(
+                "矽尘总尘呼尘职业接触限值",
+                "矽尘作业在岗期间健康检查周期",
+                "尘肺病是怎么引起的",
+                "尘肺病一共分几期",
+                "多久做一次职业健康检查",
+                "用人单位必须提供个人使用的职业病防护用品吗",
+                "粉尘危害日常监测可委托什么机构",
+                "劳动者体力劳动强度权重数",
+                "我干了五年掘进工，要不要每天戴口罩");
+        for (String query : shouldAllow) {
+            assertFalse(gate.check(query).blocked(), "被误拦截了：" + query);
+        }
+    }
+
+    @Test
+    void safeRetrieverReturnsNothingWhenBlockedButKeepsAnalysisAvailable() {
+        var retriever = new SafeRetriever(
+                new Bm25Retriever(List.of(chunk("矽尘作业在岗期间健康检查周期为两年")), 0),
+                new IntakeGate());
+
+        assertEquals(List.of(), retriever.search("我是不是得了尘肺", 5));
+
+        var verdict = retriever.verdict("我是不是得了尘肺");
+        assertTrue(verdict.blocked());
+        assertEquals("SELF_DIAGNOSIS", verdict.category());
+        assertTrue(verdict.reply().contains("职业病诊断机构"));
+
+        assertFalse(retriever.search("矽尘作业在岗期间健康检查周期", 5).isEmpty());
+    }
+
+    private static String describe(List<Hit> hits) {
+        return hits.isEmpty() ? "无结果"
+                : hits.stream().map(hit -> String.format(Locale.ROOT, "%s=%.4f", hit.chunk().id(), hit.score()))
+                        .toList().toString();
     }
 
     private static ClauseChunk chunk(String text) {
