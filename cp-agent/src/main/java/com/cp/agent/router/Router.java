@@ -1,5 +1,7 @@
 package com.cp.agent.router;
 
+import com.cp.agent.edu.PreventionLevel;
+import com.cp.agent.selfcheck.SelfCheckAgent;
 import com.cp.agent.llm.LlmClient;
 import com.cp.agent.llm.LlmException;
 import com.cp.agent.llm.PromptResource;
@@ -42,10 +44,17 @@ public final class Router {
     public RouteResult route(String userInput, String role) {
         String text = userInput == null ? "" : userInput;
         String resolvedRole = resolveRole(text, role);
+        if (SelfCheckAgent.looksLikeAnswers(text)) {
+            return new RouteResult(Intent.SELF_CHECK, resolvedRole, 1, "命中自查答题格式");
+        }
         for (RouteRule rule : RULES) {
             if (rule.pattern().matcher(text).find()) {
                 return new RouteResult(rule.intent(), resolvedRole, 1, "命中意图规则");
             }
+        }
+        if (PreventionLevel.classify(text) != PreventionLevel.UNKNOWN
+                || text.matches(".*尘肺.*(?:患者|病例|患病率|发病率).*")) {
+            return new RouteResult(Intent.EDU, resolvedRole, 1, "命中职业健康科普主题");
         }
         if (client != null && !text.isBlank()) {
             try {

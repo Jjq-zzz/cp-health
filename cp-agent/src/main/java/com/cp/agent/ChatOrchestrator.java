@@ -1,5 +1,7 @@
 package com.cp.agent;
 
+import com.cp.agent.edu.EduAgent;
+import com.cp.agent.selfcheck.SelfCheckAgent;
 import com.cp.agent.extract.LlmSlotExtractor;
 import com.cp.agent.extract.RiskSlots;
 import com.cp.agent.extract.RuleBasedExtractor;
@@ -25,6 +27,8 @@ public final class ChatOrchestrator {
     private final RiskAgent riskAgent;
     private final Router router;
     private final SlotExtractor extractor;
+    private final EduAgent edu;
+    private final SelfCheckAgent selfcheck;
 
     public ChatOrchestrator(RiskAgent riskAgent) {
         this(riskAgent, configuredClient());
@@ -38,6 +42,13 @@ public final class ChatOrchestrator {
 
     public ChatOrchestrator(RiskAgent riskAgent, Router router, SlotExtractor extractor, IntakeGate intake,
                             SafetyGuard safety) {
+        this(riskAgent, router, extractor, intake, safety, null, null);
+    }
+
+    public ChatOrchestrator(RiskAgent riskAgent, Router router, SlotExtractor extractor, IntakeGate intake,
+                            SafetyGuard safety, EduAgent edu, SelfCheckAgent selfcheck) {
+        this.edu = edu;
+        this.selfcheck = selfcheck;
         this.riskAgent = riskAgent;
         this.router = router;
         this.extractor = extractor;
@@ -66,11 +77,24 @@ public final class ChatOrchestrator {
             if (route.intent() == Intent.RISK_ASSESS) {
                 return new Turn(route.intent(), route.role(), extractor.extract(userInput), null);
             }
+            if (route.intent() == Intent.EDU && edu != null) {
+                return new Turn(route.intent(), route.role(), null, safety.check(edu.answer(userInput)));
+            }
+            if (route.intent() == Intent.SELF_CHECK && selfcheck != null) {
+                var answer = SelfCheckAgent.looksLikeAnswers(userInput)
+                        ? selfcheck.submit(userInput) : selfcheck.questionnaire();
+                return new Turn(route.intent(), route.role(), null, safety.check(answer));
+            }
             return new Turn(route.intent(), route.role(), null, safety.check(message("router",
                     "该能力建设中。你也可以描述粉尘作业岗位，了解岗位风险。", List.of())));
         } catch (SafetyGuard.BlockedOutput exception) {
             return new Turn(Intent.UNKNOWN, role, null, safety.blockedEnvelope());
         }
+    }
+
+    public AgentEnvelope submitSelfCheck(String input) {
+        var blocked = checkInput(input);
+        return blocked == null ? safety.check(selfcheck.submit(input)) : blocked;
     }
 
     public AgentEnvelope assess(RiskSlots slots) {

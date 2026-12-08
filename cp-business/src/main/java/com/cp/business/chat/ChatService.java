@@ -22,6 +22,7 @@ import java.util.Set;
 
 @Service
 public final class ChatService {
+    private static final String PENDING_SELF_CHECK = "selfcheckAnswers";
     private final ChatOrchestrator orchestrator;
     private final RiskGradingService grading;
     private final SafetyGuard safety;
@@ -72,6 +73,9 @@ public final class ChatService {
     }
 
     private Transition advance(Session session, String message, String role) {
+        if (PENDING_SELF_CHECK.equals(session.pendingField())) {
+            return selfCheckTurn(session, session.role(), orchestrator.submitSelfCheck(message));
+        }
         if (session.pendingField() != null) {
             var field = Arrays.stream(FollowUpField.values()).filter(item -> item.key.equals(session.pendingField()))
                     .findFirst().orElseThrow();
@@ -89,11 +93,20 @@ public final class ChatService {
         }
 
         var turn = orchestrator.prepare(message, role == null ? session.role() : role);
+        if (turn.intent() == Intent.SELF_CHECK && "selfcheck".equals(turn.envelope().agent())) {
+            return selfCheckTurn(session, turn.role(), turn.envelope());
+        }
         if (turn.slots() == null) {
             return new Transition(session.advance(turn.role(), session.collectedSlots(), null,
                     session.unknownFields(), turn.intent()), turn.intent(), turn.envelope());
         }
         return evaluate(session, turn.role(), turn.slots(), session.unknownFields(), false);
+    }
+
+    private static Transition selfCheckTurn(Session session, String role, AgentEnvelope envelope) {
+        String pending = "questions".equals(envelope.facts().get("stage")) ? PENDING_SELF_CHECK : null;
+        var updated = session.advance(role, session.collectedSlots(), pending, session.unknownFields(), Intent.SELF_CHECK);
+        return new Transition(updated, Intent.SELF_CHECK, envelope);
     }
 
     private Transition evaluate(Session session, String role, RiskSlots slots, Set<String> unknown, boolean justSkipped) {

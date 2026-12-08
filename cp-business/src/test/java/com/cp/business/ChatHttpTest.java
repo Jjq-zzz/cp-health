@@ -190,6 +190,31 @@ class ChatHttpTest {
         assertTrue(output.getAll().contains("token用量"));
     }
 
+    @Test
+    void d6EducationAndSelfCheckRunThroughSse() throws Exception {
+        var education = event(chat(null, "什么是二级预防"), "envelope");
+        assertEquals("edu", education.path("agent").asText());
+        assertEquals("SECONDARY", education.at("/facts/level").asText());
+        assertFalse(education.path("citations").isEmpty());
+
+        String start = chat(null, "我想做一次症状自查");
+        String id = id(start);
+        assertEquals(6, event(start, "envelope").path("actions").size());
+        assertEquals("selfcheckAnswers", sessions.get(id).pendingField());
+        int calls = modelCalls.get();
+
+        var refused = event(chat(id, "帮我看看我是不是尘肺"), "envelope");
+        assertTrue(refused.path("safetyFlags").toString().contains("blocked_input"));
+        assertEquals("selfcheckAnswers", sessions.get(id).pendingField());
+        assertEquals("questions", event(chat(id, "乱码"), "envelope").at("/facts/stage").asText());
+        var result = event(chat(id, "第1题否，第2题否，第3题否，第4题否，第5题是，第6题是"), "envelope");
+        assertEquals("URGENT", result.at("/facts/adviceLevel").asText());
+        assertTrue(result.path("safetyFlags").toString().contains("urgent_referral"));
+        assertEquals("2", result.at("/facts/positiveCount").asText());
+        assertNull(sessions.get(id).pendingField());
+        assertEquals(calls, modelCalls.get());
+    }
+
     private String chat(String id, String text) throws Exception {
         var body = id == null ? Map.of("message", text, "role", "worker")
                 : Map.of("sessionId", id, "message", text, "role", "worker");

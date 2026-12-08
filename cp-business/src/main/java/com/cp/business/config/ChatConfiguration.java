@@ -1,6 +1,8 @@
 package com.cp.business.config;
 
 import com.cp.agent.ChatOrchestrator;
+import com.cp.agent.edu.EduAgent;
+import com.cp.agent.selfcheck.SelfCheckAgent;
 import com.cp.agent.extract.LlmSlotExtractor;
 import com.cp.agent.extract.RuleBasedExtractor;
 import com.cp.agent.extract.SlotExtractor;
@@ -113,9 +115,21 @@ public class ChatConfiguration {
     }
 
     @Bean
+    EduAgent eduAgent(SafeRetriever retriever, LlmSettings settings, LlmClient client) {
+        return new EduAgent(retriever, configured(settings) ? client : null);
+    }
+
+    @Bean
+    SelfCheckAgent selfCheckAgent(@Value("${cp.selfcheck.path:${cp.risk.params}}") String path) throws IOException {
+        Path config = Path.of(path);
+        return new SelfCheckAgent(config.getFileName().toString().equals("params.json")
+                ? config.resolveSibling("selfcheck.json") : config);
+    }
+
+    @Bean
     ChatOrchestrator chatOrchestrator(RiskAgent riskAgent, Router router, SlotExtractor extractor, IntakeGate intake,
-                                       SafetyGuard safety) {
-        return new ChatOrchestrator(riskAgent, router, extractor, intake, safety);
+                                      SafetyGuard safety, EduAgent edu, SelfCheckAgent selfcheck) {
+        return new ChatOrchestrator(riskAgent, router, extractor, intake, safety, edu, selfcheck);
     }
 
     @Bean

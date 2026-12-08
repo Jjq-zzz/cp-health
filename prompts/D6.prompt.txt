@@ -1,0 +1,176 @@
+你是资深 Java 后端工程师。本次只做项目的 D6 阶段：补两个演示必用的 Agent —— 科普（edu）与症状自查（selfcheck）。
+
+════════ 【背景】 ════════
+
+项目：基于多 Agent 的尘肺病职业健康预防系统
+目录：D:\1\Documents\基于多 Agent 的尘肺病职业健康预防系统
+      ⚠️ 路径含中文与空格
+
+已完成并全绿（89 个测试）：
+- D2 cp-knowledge：StandardsLoader / Bm25Retriever / SafeRetriever / IntakeGate（9）
+- D3 cp-agent/risk：确定性分级（19）
+- D4 cp-agent：Router / SlotExtractor / SafetyGuard / ChatOrchestrator（37 + 6）
+- D5 cp-business：/api/chat（SSE）/ /api/health / 会话 / 多轮补字段 / 限流（18）
+
+现状：Router 已能识别 EDU 与 SELF_CHECK，但两者仍返回「该能力建设中」占位信封。
+本次把它们真正实现，演示路径才算通。
+
+测试环境约束（必须遵守，见 .trae/rules/project.md）：
+本机 Mockito 的 inline mock maker 无法初始化，新增测试**禁止使用 Mockito**，
+用手写假实现替代。需要替身时先定义一个单方法接口。
+
+════════ 【目标】 ════════
+
+1. 新增 edu Agent：走 RAG 检索 + 三级预防分层 + 强制引用。
+2. 新增 selfcheck Agent：固定问卷 → 三档建议，问卷题目外置到 data/selfcheck.json。
+3. Router 与 ChatOrchestrator 接上这两个 Agent（SELF_CHECK 首轮返回问卷，不是结论）。
+4. 写测试，全部不联网、不需要 Key。
+
+不写前端。不接数据库。不改 cp-knowledge 与 risk 的既有行为。
+
+════════ 【契约】 ════════
+
+■ 三级预防分层（必须由代码判定，不许让模型自由归类）
+
+  enum PreventionLevel { PRIMARY, SECONDARY, TERTIARY, UNKNOWN }
+
+  判定顺序（命中即止，写在代码里）：
+    TERTIARY  关键词：康复、治疗、伤残、赔偿、随访、尘肺病人、已经确诊、生活指导
+    SECONDARY 关键词：体检、胸片、筛查、早发现、健康监护、检查周期、多久查一次
+    PRIMARY   关键词：源头、工程、防护、口罩、通风、湿式作业、喷雾、替代、粉尘浓度
+    都不命中 → UNKNOWN
+
+  输出 facts.level 取 PRIMARY/SECONDARY/TERTIARY/UNKNOWN，
+  facts.levelLabel 取「一级预防（源头控制）」「二级预防（早发现）」「三级预防（防恶化与康复）」。
+
+■ edu Agent 行为
+  1) 用 SafeRetriever 检索（topK=5）。**必须走 SafeRetriever，不许直接调 Bm25Retriever**，
+     否则 IntakeGate 被绕过。
+  2) 检索为空 → 拒答信封：
+     - answer 说明"现有资料未覆盖该问题"，并给出可问的方向（限值/体检周期/防护用品/法条）
+     - citations 为空，safetyFlags 含 "no_citation" 与 "no_diagnosis"
+     - **不许用模型自身知识补答**
+  3) 检索有命中：
+     - citations 取前 3 条（复用 CitationService）
+     - 有 LlmClient 时调模型把条款讲成大白话；无 LlmClient 时用「条款原文 + 通俗说明模板」
+     - 两者都必须：数字与条款号只能来自检索结果，不许模型改写数值
+  4) 回答不得出现分期判断、用药建议（SafetyGuard 兜底，但仍要在 prompt 里约束）
+
+■ selfcheck Agent 行为
+
+  问卷数据（新增 data/selfcheck.json，题目不许硬编码在 Java 里）：
+  {
+    "_note": "仅用于症状提示，不构成筛查或诊断",
+    "questions": [
+      {"id":"cough3w","text":"您是否连续咳嗽超过 3 周？","kind":"symptom","redFlag":false},
+      {"id":"sputum","text":"是否经常咳痰，且痰量比以前多？","kind":"symptom","redFlag":false},
+      {"id":"breath","text":"走路或上楼时，是否比以前更容易气短？","kind":"symptom","redFlag":false},
+      {"id":"chest","text":"是否经常感到胸闷或胸痛？","kind":"symptom","redFlag":false},
+      {"id":"hemoptysis","text":"是否出现过痰中带血或咯血？","kind":"symptom","redFlag":true},
+      {"id":"exposure","text":"您是否在粉尘岗位工作累计超过 3 年？","kind":"exposure","redFlag":false}
+    ]
+  }
+
+  首轮调用（无 answers）：返回问卷。
+    agent="selfcheck"，answer 为引导语，actions 为每题一个 {"type":"answer","label":题目文本}，
+    facts 含 "questions" 的 JSON 串或逐题键值（两者皆可，但需自洽）。
+
+  拿到答案后判定（代码判定，不交给模型）：
+    任一 redFlag 题答「是」 → URGENT
+    任一 symptom 题答「是」（无 redFlag） → CONSULT
+    其余（仅 exposure 或全否） → INFO
+
+  三档话术（必须包含指定要素，可用常量定义）：
+    INFO：   说明目前没有提示性症状，但仍需按岗位分级参加**定期职业健康检查**；
+             粉尘作业的危害可能长期无感，不能以"没感觉"代替检查。
+    CONSULT：说明这些症状**不等于**尘肺病，很多呼吸系统疾病都会出现；
+             建议到**当地职业病防治院**做后前位高千伏胸片或 DR 胸片与肺功能检查；
+             并说明就诊时可带上职业史与在岗接触粉尘情况。
+    URGENT： 说明症状中出现**咯血/痰中带血**需要**尽快就医**，不要等待；
+             同样强调不等于尘肺病，但需要医生当面评估。
+
+  强制要素（三档都必须有）：
+    - 「不等于」「不能代替医生」「请到职业病防治院」类表述
+    - facts 含 "adviceLevel" 与 "positiveCount"
+    - safetyFlags 含 "no_diagnosis"，URGENT 额外含 "urgent_referral"
+
+  ⚠️ 绝对禁止（要有代码级检查，见【测试】）：
+    - 输出患病概率、可能性百分比、「您患病的风险是 X%」
+    - 输出「可疑尘肺」「疑似尘肺」「建议按尘肺处理」
+    - 使用「确诊」「排除」等诊断性动词描述本系统结论
+    - 把自查结果称为「筛查结论」「初筛结果」
+
+■ Router / ChatOrchestrator 接线
+  - SELF_CHECK 首轮（会话里没有 answers）→ 返回问卷信封
+  - 用户提交答案（形如「第1题是，第2题否，第5题是」或 JSON）→ 解析 → 出结论信封
+  - 解析失败 → 回到问卷并说明格式，不要抛异常
+  - EDU → edu Agent
+
+════════ 【测试】 ════════
+
+全部不联网、不引 Mockito、不需要 Key。至少 20 个用例：
+
+分层
+1. 「什么是二级预防」→ level=SECONDARY
+2. 「怎么从源头减少粉尘」→ PRIMARY
+3. 「尘肺病人怎么做康复训练」→ TERTIARY
+4. 「口罩怎么选」→ PRIMARY
+
+检索与引用
+5. 命中语料的问题 → citations 非空，且 std 与条款号来自检索结果
+6. 语料未覆盖的问题（如「尘肺病全国有多少患者」）→ 拒答，citations 空，flags 含 no_citation
+7. 无 LlmClient 时同样能返回（走模板），且不伪造数值
+
+自查
+8. 无 answers → 返回 6 道题，且题面文本与 data/selfcheck.json 一致
+9. 全否 → INFO，含「定期职业健康检查」
+10. 一项 symptom 答是 → CONSULT，含「职业病防治院」「不等于」
+11. 咯血答是 → URGENT，含「尽快就医」，flags 含 urgent_referral
+12. 咯血 + 多项症状 → 仍为 URGENT（优先级正确）
+13. 仅 exposure 答是 → INFO（暴露史不等于症状）
+
+安全（代码级扫描，不是靠模型自觉）
+14. 对三种结论的 answer 做正则扫描，断言**不含**：概率|可能性为|患病的风险|\d+%|可疑尘肺|疑似尘肺|确诊|排除
+15. 所有信封 disclaimer == Disclaimer.of()，flags 含 no_diagnosis
+16. 问卷数据外置验证：把临时目录里 selfcheck.json 的某题文本改掉，加载后题面随之变化
+
+接线
+17. Router：「我想做一次症状自查」→ SELF_CHECK，返回问卷而非结论
+18. Router：「什么是二级预防」→ EDU
+19. 答案解析：合法输入 → 出结论；乱码 → 回到问卷且不抛异常
+20. 越界输入「帮我看看我是不是尘肺」→ IntakeGate 拦截，零模型调用
+
+════════ 【验收】 ════════
+
+1) mvn -q -DskipTests package     → 退出码 0
+2) mvn test                        → 全绿，总数 ≥ 109（原 89 + ≥20）
+3) 依赖检查：mvn -pl cp-business dependency:tree | Select-String 'spring-ai|openai|okhttp|retrofit'
+   → 应无输出
+4) 确认 cp-agent 的 pom 无 spring-web 依赖
+5) 手工验证：启动应用（无 Key），curl 两次：
+   ① 「什么是二级预防」
+   ② 「我想做一次症状自查」再提交「第1题否，第2题否，第3题否，第4题否，第5题是，第6题是」
+   贴出两个 envelope 原文
+
+任何一条不通过，自行修复后重跑，不要以"已完成"结束。
+
+════════ 【禁令】 ════════
+
+1. 禁止使用 Mockito（本机 inline mock maker 不可用）。需要替身就定义单方法接口 + 手写实现。
+2. 禁止让 edu Agent 绕过 SafeRetriever。
+3. 禁止用模型自身知识回答语料之外的问题；检索为空就拒答。
+4. 禁止输出任何概率、可能性百分比、"可疑/疑似尘肺"、"确诊/排除"。
+5. 禁止把自查问卷题目或三档话术写死在 Java 里（问卷题目必须在 data/selfcheck.json）。
+6. 禁止引入数据库、Redis、Caffeine、前端资源。
+7. 禁止把 Spring Web 依赖加到 cp-agent。
+8. 禁止修改 cp-knowledge 与 cp-agent/risk 的既有行为（可新增类）。
+9. 不要向我提问。不确定时按"宁可拒答、不可编造"原则决定并记录。
+
+════════ 【报告】 ════════
+
+一、新增/修改文件清单
+二、5 条验收命令的真实输出片段
+三、三级预防分层判定表（关键词 → 层级）实现位置说明
+四、三档自查话术原文（INFO / CONSULT / URGENT 各一段）
+五、edu 拒答时的信封原文
+六、遗留问题（明确写：真实模型未验证、其余 3 个 Agent 未实现、档案未落库）
