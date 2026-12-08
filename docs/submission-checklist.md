@@ -7,9 +7,9 @@
 | 提交物 | 文件或命名 | 状态 | 备注 |
 |---|---|---|---|
 | 项目说明 | [README.md](../README.md) | 已有 | 说明默认 H2、离线运行和可选数据库 |
-| 源码压缩包 | `CpHealth_<组别>_<队号>_<YYYYMMDD>_v<版本>_source.zip` | 待打包 | 根层能看到 README、各 Maven 模块、data、evals、scripts 和 docs |
+| 源码压缩包 | [源码.zip](../deliverables/源码.zip) | 已生成 | 提交时按统一前缀命名，保留 `_source.zip` 后缀 |
 | 演示视频 | [demo-backup.webm](demo-backup.webm) | 已有 | 三分钟离线回放。按赛事格式需要时另存提交副本 |
-| 答辩 PPT | `CpHealth_<组别>_<队号>_<YYYYMMDD>_v<版本>_defense.pptx` | 待排版 | 用[十二页大纲](slides/outline.md)和三张 SVG，补团队信息与实测截图 |
+| 答辩 PPT | [答辩文稿](../deliverables/答辩-尘肺病职业健康预防系统.pptx) | 已生成 | 提交时按统一前缀命名，保留 `_defense.pptx` 后缀，加入团队信息与实测截图 |
 | 答辩讲稿 | [defense.md](defense.md) | 就绪 | 八分钟逐字稿与三分钟精简稿 |
 | 评测报告 | [离线评测](../evals/report-20261208-1837.md)、[阈值校准](../evals/calibration.md) | 已有 | 保留分母、自测偏差及限制 |
 | 演示脚本 | [demo-script.md](demo-script.md) | 已有 | 两版台词、操作与现场随机出题 |
