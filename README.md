@@ -62,3 +62,11 @@ java -jar cp-business/target/cp-business-0.1.0-SNAPSHOT.jar
 
 - [开发框架与里程碑.md](开发框架与里程碑.md)：分层策略（L1 核心链路 / L2 工程化亮点 / L3 算法设计）、14 天里程碑、边界安全清单、90 秒演示剧本
 - [data/README.md](data/README.md)：国标数值人工核对说明
+
+### 职业健康档案与数据库
+
+默认 `demo` 配置使用 H2 文件库 `data/cp-archive.mv.db`。同一个数据库文件只由一个应用进程打开，提交时同步写盘。运行测试时使用 `test` 内存库。可通过 `CP_ARCHIVE_DB` 指定其他绝对文件路径。
+
+如需使用 MySQL，需先执行 `docker compose up -d mysql`，再配置 `CP_MYSQL_URL`、`CP_MYSQL_USER`、`CP_MYSQL_PASSWORD` 并启用 `mysql` profile。连接地址需指向已建数据库。当前阶段未验证 MySQL 连通性。
+
+档案以匿名会话编号读取和删除。请把会话编号视为访问凭据。导出格式为 Markdown。

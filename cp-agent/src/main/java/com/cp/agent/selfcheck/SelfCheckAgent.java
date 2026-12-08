@@ -75,7 +75,7 @@ public final class SelfCheckAgent {
                 List.of("no_diagnosis"), Map.of("stage", "questions", "questions", serializedQuestions));
     }
 
-    private Map<String, Boolean> parse(String input) {
+    public Map<String, Boolean> parse(String input) {
         if (input == null || input.isBlank()) {
             return Map.of();
         }

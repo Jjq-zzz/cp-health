@@ -22,3 +22,6 @@ tools/_tmp_*.py
 # 系统
 .DS_Store
 Thumbs.db
+
+# 本地职业健康档案数据库
+data/cp-archive*.db

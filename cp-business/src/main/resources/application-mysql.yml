@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: ${CP_MYSQL_URL}
+    username: ${CP_MYSQL_USER}
+    password: ${CP_MYSQL_PASSWORD}

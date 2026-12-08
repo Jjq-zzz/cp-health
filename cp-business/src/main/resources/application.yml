@@ -10,3 +10,12 @@ cp:
 logging:
   pattern:
     level: "%5p traceId=%X{traceId}"
+spring:
+  profiles:
+    default: demo
+  datasource:
+    hikari:
+      connection-timeout: 1000
+  sql:
+    init:
+      mode: always

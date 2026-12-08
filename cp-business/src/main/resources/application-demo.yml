@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: "jdbc:h2:file:${CP_ARCHIVE_DB:./data/cp-archive};MODE=MySQL;WRITE_DELAY=0"
+    username: sa
+    password: ""

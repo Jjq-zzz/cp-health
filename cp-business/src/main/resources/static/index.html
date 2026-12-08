@@ -44,6 +44,7 @@
                     <button type="button" data-tab="levels">三级预防</button>
                     <button type="button" data-tab="material">生成物料</button>
                     <button type="button" data-tab="training">考题库</button>
+                    <button type="button" data-tab="archive">职业健康档案</button>
                 </nav>
             </section>
 
@@ -58,6 +59,25 @@
                     </div>
                     <div id="topic-examples" class="examples"></div>
                     <p id="coming-soon" class="placeholder" hidden>该能力建设中</p>
+                </section>
+
+                <section id="archive" class="panel" aria-labelledby="archive-title" hidden>
+                    <div class="response-heading">
+                        <h2 id="archive-title" tabindex="-1">我的档案</h2>
+                        <button type="button" id="archive-back" class="text-button">返回咨询</button>
+                    </div>
+                    <dl id="archive-summary" class="archive-summary"></dl>
+                    <p id="archive-status" class="status" role="status"></p>
+                    <ol id="archive-items" class="archive-items"></ol>
+                    <div class="choice-row">
+                        <button type="button" id="archive-export" class="primary" disabled>导出 Markdown</button>
+                        <button type="button" id="archive-delete" class="secondary" disabled>删除全部</button>
+                    </div>
+                    <div id="archive-confirm" class="follow-up" hidden>
+                        <p>删除此会话的全部档案记录？删除后无法恢复。</p>
+                        <button type="button" id="archive-cancel" class="secondary">取消</button>
+                        <button type="button" id="archive-remove" class="danger-button">确认删除</button>
+                    </div>
                 </section>
 
                 <section id="conversation" aria-label="咨询">
@@ -109,6 +129,7 @@
                         <div id="citation-list"></div>
                     </div>
                 </section>
+                <button type="button" id="worker-archive" class="secondary archive-entry">我的档案</button>
             </div>
         </div>
     </main>

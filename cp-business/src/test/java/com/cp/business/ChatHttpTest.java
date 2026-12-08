@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@org.springframework.test.context.ActiveProfiles("test")
 @SpringBootTest(properties = {"cp.knowledge.dir=../data/standards", "cp.risk.params=../data/params.json"})
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)

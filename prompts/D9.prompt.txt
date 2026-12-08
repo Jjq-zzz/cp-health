@@ -1,0 +1,175 @@
+你是资深 Java 后端工程师。本次只做项目的 D9 阶段：职业健康档案落库 + 时间线 + 导出 + 数据删除。
+
+════════ 【背景】 ════════
+
+项目：基于多 Agent 的尘肺病职业健康预防系统
+目录：D:\1\Documents\基于多 Agent 的尘肺病职业健康预防系统
+      ⚠️ 路径含中文与空格
+
+已完成并全绿（150 个测试）：
+- cp-knowledge 检索与意图准入（9）
+- cp-agent：risk 分级（19）、Router/抽取/安全（37+6）、edu+selfcheck（24）、training+material（31）
+- cp-business：/api/chat(SSE) / 会话 / 多轮补字段（21）、静态资源（3）
+- 前端：工人/学生双模式静态页（零构建、零 CDN）
+
+技术栈要求：沿用已学的 MyBatis-Plus + MySQL 体系。
+但**本机没有 Docker，也没有 MySQL 服务**，因此默认用 **H2 文件模式**（重启不丢），
+MySQL 作为可选 profile 保留配置，不要求本次真连。
+
+环境约束：禁止使用 Mockito。单元测试不联网、不需要 API Key。
+
+════════ 【目标】 ════════
+
+1. 新增持久层：5 张表，存匿名档案（不含任何个人身份信息）。
+2. 在业务层把四条链路的结果写入档案（不得在 Agent 内直接写库）。
+3. 新增三个接口：查询时间线、导出、删除。
+4. 前端加「我的档案」视图（时间线 + 导出 + 删除）。
+5. 写测试，默认 H2 内存库跑，不依赖外部服务。
+
+════════ 【数据模型】 ════════
+
+统一以匿名 `sessionId`（UUID）作为档案主体，**不建用户表、不存姓名/手机号/身份证/单位**。
+
+cp_risk_record
+  id BIGINT PK, session_id VARCHAR(64), dust_type VARCHAR(16),
+  free_silica_percent DECIMAL(6,2) NULL, measured_ctwa DECIMAL(8,3) NULL,
+  labor_intensity VARCHAR(8) NULL, grade VARCHAR(8), exam_interval VARCHAR(32),
+  created_at TIMESTAMP
+
+cp_selfcheck_record
+  id, session_id, answers_json CLOB, advice_level VARCHAR(16),
+  positive_count INT, created_at
+
+cp_exam_record
+  id, session_id, score INT, total INT, passed BOOLEAN,
+  wrong_ids VARCHAR(255), created_at
+
+cp_material_record
+  id, session_id, template_id VARCHAR(32), audience VARCHAR(64),
+  tone VARCHAR(16), content CLOB, created_at
+
+  （training 与 material 的完整内容可只存摘要 + 关键字段，避免库内堆积长文本；
+   若存 content，长度上限 4000 字符，超出截断并标记 truncated=true）
+
+要求：
+- 使用 Spring Boot 的 schema.sql 初始化（放 cp-business/src/main/resources/schema.sql），
+  不引入 Flyway/Liquibase。
+- 表名前缀统一 cp_，字段用下划线命名，实体用驼峰。
+- 建索引：session_id + created_at。
+
+════════ 【持久化技术】 ════════
+
+- 依赖：`mybatis-plus-spring-boot3-starter`（注意是 spring-boot3 版本），
+  版本必须能在 Maven Central 解析且兼容 Spring Boot 3.5.x；解析不到就在报告中说明并降级为
+  Spring JDBC（JdbcTemplate），但**优先 MyBatis-Plus**。
+- 默认数据源：H2 文件模式，路径 data/cp-archive（不写在临时目录，保证重启后有数据）。
+  连接参数需带 AUTO_SERVER 或明确单进程，避免二次启动锁库。
+- 通过 `spring.profiles.active` 区分：
+  demo（默认，H2 文件）/ test（H2 内存）/ mysql（可选，读环境变量，缺配置不启动）
+- MySQL profile 的配置写全但不测试连通性，并在 README 注明"需先 docker compose up mysql"。
+
+════════ 【业务层写入】 ════════
+
+在 cp-business 新增 ArchiveService，由 ChatService 在收到最终信封后调用：
+
+  RISK_ASSESS 且 facts 含 grade      → 写 cp_risk_record
+  SELF_CHECK 且 facts 含 adviceLevel → 写 cp_selfcheck_record
+  TRAINING 且 mode=grading/record    → 写 cp_exam_record
+  MATERIAL 且生成成功                → 写 cp_material_record
+  其他（被拦截、占位、拒判且无字段） → 不写
+
+要求：
+- 写库失败不得影响响应（try/catch + WARN 日志 + safetyFlags 加 "archive_failed"），
+  **档案是旁路，不是主链路**。
+- 落库前不存模型的完整原文；只存必要字段与截断摘要。
+
+════════ 【接口】 ════════
+
+■ GET /api/archive/{sessionId}
+  返回时间线（created_at 倒序）：
+  {
+    "sessionId": "...",
+    "summary": {"risk":1,"selfcheck":2,"exam":1,"material":0},
+    "items": [
+      {"type":"risk","title":"岗位风险分级","detail":"矽尘 / Ⅲ级中度危害","createdAt":"..."},
+      {"type":"selfcheck","title":"症状自查","detail":"CONSULT","createdAt":"..."}
+    ]
+  }
+  sessionId 不存在 → 200 + 空 items（不要 404，前端好处理）
+
+■ GET /api/archive/{sessionId}/export
+  返回 text/markdown，内容为可直接打印的档案：
+  标题、生成时间、免责声明、"本档案由系统生成，不是官方职业健康监护档案"、
+  按时间线列出每条记录、末尾附标准依据。
+  ⚠️ 禁止引入 PDF 库；导出就是 Markdown（浏览器可另存/打印）。
+
+■ DELETE /api/archive/{sessionId}
+  删除该 sessionId 的全部记录，返回 {"deleted": true, "removed": 5}
+  这是隐私要求，必须实现，不能只做文案。
+
+════════ 【前端】 ════════
+
+在现有静态页新增「我的档案」视图（沿用现有样式体系，不引框架）：
+- 工人模式：底部加一个「我的档案」大字按钮
+- 学生模式：左侧导航加一项「职业健康档案」
+- 视图内容：统计摘要（四个数字）+ 时间线列表 + 两个按钮（导出 / 删除全部）
+- 导出：调用导出接口，用 Blob + a[download] 下载 .md 文件（不新开窗口）
+- 删除：二次确认（用页面内确认区，不用 window.confirm 也行），删除后刷新为空态
+- 空态文案：还没有记录，去做一次风险自查或症状自查吧
+
+════════ 【测试】 ════════
+
+默认 H2 内存库，禁止 Mockito。至少 15 个用例：
+
+1. 应用上下文能起来（@SpringBootTest，test profile）
+2. 四条链路各写一条记录 → 表里能查到
+3. 被拦截的输入（诊断证明）→ 不写任何记录
+4. 拒判且无 grade 的风险请求 → 不写 risk 记录（或写 UNKNOWN，二选一并说明）
+5. GET /api/archive 返回时间线倒序
+6. 不存在的 sessionId → 200 + 空 items
+7. 摘要统计数字正确
+8. 导出返回 text/markdown，含免责声明与"不是官方职业健康监护档案"
+9. 导出内容包含时间线条目
+10. DELETE 后记录为 0，再次 GET 为空
+11. 删除只影响目标 sessionId（另一个 sessionId 的数据仍在）
+12. 长文本截断：物料 content 超过 4000 字符被截断并标记
+13. 落库字段类型正确：DECIMAL 精度、时间戳非空
+14. 档案写入失败不影响响应（可用错误路径或校验旁路，说明验证方式）
+15. 全库扫描：schema.sql 与实体类中不得出现 姓名/手机/身份证/单位 等字段
+
+════════ 【验收】 ════════
+
+1) mvn -q -DskipTests package          → 退出码 0
+2) mvn test                             → 全绿，总数 ≥ 165
+3) 启动应用（无 Key），用 curl 依次：
+   ① 发一条风险请求
+   ② 发一条自查请求
+   ③ 发一条培训请求
+   ④ GET /api/archive/{sessionId}
+   ⑤ GET /api/archive/{sessionId}/export
+   贴出 ④ 与 ⑤ 的真实输出
+4) **重启验证**：停止应用后再启动，GET /api/archive/{sessionId} 仍能查到刚才的记录（H2 文件模式）
+5) 确认 data/ 下生成了 H2 数据文件，且该文件已被 .gitignore 排除
+
+任何一条不通过，自行修复后重跑，不要以"已完成"结束。
+
+════════ 【禁令】 ════════
+
+1. 禁止使用 Mockito。
+2. 禁止存储任何个人身份信息（姓名、手机号、身份证、单位名称、住址）。
+3. 禁止在 Agent（cp-agent）内直接访问数据库；落库只能发生在 cp-business。
+4. 禁止让档案写入失败影响聊天响应。
+5. 禁止引入 Flyway、Liquibase、PDF/Word 生成库、Redis、Caffeine。
+6. 禁止把 MySQL 设为默认数据源（本机没有 MySQL 服务，默认必须是 H2 文件模式）。
+7. 禁止改 /api/chat 与 /api/health 契约。
+8. 禁止在前端引入框架或 CDN。
+9. 不要向我提问。不确定时按"先能跑、可降级、不存隐私"原则决定并记录。
+
+════════ 【报告】 ════════
+
+一、新增/修改文件清单
+二、5 条验收命令的真实输出片段（含重启验证）
+三、表结构与索引说明，以及为什么这样拆
+四、GET archive 与 export 的真实输出（可截断，但要能看出结构）
+五、隐私设计说明：存了什么、没存什么、怎么删除
+六、遗留问题（明确写：MySQL profile 未连通验证、导出为 Markdown 非 PDF、档案未做跨设备同步）

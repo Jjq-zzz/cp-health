@@ -21,6 +21,8 @@ const storage = {
     }
 };
 const state = {
+    archiveOpen: false,
+    archiveRequest: null,
     role: storage.get("cp-role") === "student" ? "student" : "worker",
     tab: "search",
     request: null,
@@ -34,7 +36,7 @@ const state = {
 };
 const speech = typeof window.SpeechSynthesisUtterance === "function" ? window.speechSynthesis : null;
 const mode = () => state.modes[state.role];
-const placeholder = () => state.role === "student" && !(state.tab in topics);
+const placeholder = () => state.role === "student" && !state.archiveOpen && !(state.tab in topics);
 
 async function readEventStream(body, onEvent) {
     const reader = body.getReader();
@@ -107,7 +109,7 @@ function rememberSession(role, sessionId) {
 
 async function sendMessage(message, { surveyReply = false } = {}) {
     const current = mode();
-    if (state.request || placeholder() || !message.trim() || (current.survey && !surveyReply)) return false;
+    if (state.request || state.archiveOpen || placeholder() || !message.trim() || (current.survey && !surveyReply)) return false;
     const request = { role: state.role, controller: new AbortController() };
     state.request = request;
     current.error = "";
@@ -220,14 +222,16 @@ function render() {
     const flags = envelope?.safetyFlags || [];
     const facts = envelope?.facts || {};
     const blocked = flags.includes("blocked_input") || flags.includes("blocked_output");
-    const responseVisible = Boolean(envelope && !survey && !coming);
+    const responseVisible = Boolean(envelope && !survey && !coming && !state.archiveOpen);
     document.body.dataset.role = state.role;
     document.querySelectorAll("[data-role-choice]").forEach((button) => {
         button.setAttribute("aria-pressed", String(button.dataset.roleChoice === state.role));
     });
-    byId("worker").hidden = student;
+    byId("worker").hidden = student || state.archiveOpen;
+    byId("archive").hidden = !state.archiveOpen;
+    byId("worker-archive").hidden = student || state.archiveOpen;
     byId("student").hidden = !student;
-    byId("student-topic").hidden = !student;
+    byId("student-topic").hidden = !student || state.archiveOpen;
     byId("topic-title").textContent = labels[state.tab];
     document.querySelectorAll("[data-tab]").forEach((button) => {
         if (button.dataset.tab === state.tab) button.setAttribute("aria-current", "true");
@@ -236,7 +240,7 @@ function render() {
     byId("topic-examples").replaceChildren();
     if (student) for (const text of topics[state.tab] || []) addButton(byId("topic-examples"), text, text);
     byId("coming-soon").hidden = !coming;
-    byId("conversation").hidden = coming;
+    byId("conversation").hidden = coming || state.archiveOpen;
     byId("message-label").textContent = student ? "请输入学习问题" : "你的问题";
     byId("message").placeholder = student ? "例如，粉尘作业有哪些防护要求？" : "例如，我在井下掘进，想了解岗位粉尘风险。";
     byId("message").disabled = Boolean(survey);
@@ -246,7 +250,7 @@ function render() {
     byId("error").hidden = !current.error;
     byId("disclaimer-text").textContent = envelope?.disclaimer || defaultDisclaimer;
 
-    byId("questionnaire").hidden = !survey || coming;
+    byId("questionnaire").hidden = !survey || coming || state.archiveOpen;
     if (survey) {
         byId("progress").textContent = "第 " + (survey.index + 1) + " 题，共 " + survey.questions.length + " 题";
         byId("question-text").textContent = survey.questions[survey.index].text;
@@ -345,12 +349,17 @@ document.addEventListener("click", (event) => {
     if (button.dataset.roleChoice && button.dataset.roleChoice !== state.role) {
         cancelRequest();
         stopSpeaking();
+        closeArchive();
         state.role = button.dataset.roleChoice;
         storage.set("cp-role", state.role);
         byId("message").value = "";
         render();
         if (state.role === "student") void loadHealth();
+    } else if (button.dataset.tab === "archive") {
+        state.tab = "archive";
+        openArchive();
     } else if (button.dataset.tab && button.dataset.tab !== state.tab) {
+        closeArchive();
         cancelRequest();
         state.tab = button.dataset.tab;
         render();
@@ -382,3 +391,140 @@ byId("clear").addEventListener("click", () => {
 
 render();
 if (state.role === "student") void loadHealth();
+
+const archiveTypes = { risk: "岗位风险", selfcheck: "症状自查", exam: "培训考核", material: "宣教物料" };
+
+function closeArchive() {
+    state.archiveOpen = false;
+    state.archiveRequest?.abort();
+    state.archiveRequest = null;
+    if (state.tab === "archive") state.tab = "search";
+    byId("archive-confirm").hidden = true;
+}
+
+function openArchive() {
+    cancelRequest();
+    stopSpeaking();
+    state.archiveOpen = true;
+    render();
+    byId("archive-title").focus();
+    void loadArchive();
+}
+
+function drawArchive(data) {
+    const summary = byId("archive-summary");
+    const items = byId("archive-items");
+    summary.replaceChildren();
+    items.replaceChildren();
+    for (const [type, label] of Object.entries(archiveTypes)) {
+        const cell = document.createElement("div");
+        const name = document.createElement("dt");
+        const number = document.createElement("dd");
+        name.textContent = label;
+        number.textContent = String(data?.summary?.[type] ?? 0);
+        cell.append(name, number);
+        summary.append(cell);
+    }
+    for (const entry of data?.items ?? []) {
+        const row = document.createElement("li");
+        const title = document.createElement("strong");
+        const detail = document.createElement("p");
+        const time = document.createElement("time");
+        title.textContent = entry.title;
+        detail.textContent = entry.detail;
+        time.dateTime = entry.createdAt;
+        time.textContent = new Date(entry.createdAt).toLocaleString("zh-CN", { hour12: false });
+        row.append(time, title, detail);
+        items.append(row);
+    }
+    return items.childElementCount;
+}
+
+async function loadArchive(deleted = false) {
+    state.archiveRequest?.abort();
+    const request = new AbortController();
+    state.archiveRequest = request;
+    const id = mode().sessionId;
+    const status = byId("archive-status");
+    const empty = "还没有记录，去做一次风险自查或症状自查吧";
+    drawArchive(null);
+    byId("archive-export").disabled = true;
+    byId("archive-delete").disabled = true;
+    status.textContent = id ? "正在读取档案…" : empty;
+    if (!id) return;
+    try {
+        const response = await fetch(archiveUrl(id), { signal: request.signal, cache: "no-store" });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (state.archiveRequest !== request || !state.archiveOpen) return;
+        const count = drawArchive(data);
+        status.textContent = count ? "" : (deleted ? "档案已删除。" : "") + empty;
+        byId("archive-export").disabled = !count;
+        byId("archive-delete").disabled = !count;
+    } catch {
+        if (!request.signal.aborted) status.textContent = "暂时无法读取档案，请返回后重试。";
+    }
+}
+
+function archiveUrl(id) {
+    return "/api/archive/" + encodeURIComponent(id);
+}
+
+byId("worker-archive").addEventListener("click", openArchive);
+byId("archive-back").addEventListener("click", () => {
+    closeArchive();
+    render();
+    (state.role === "worker" ? byId("worker-archive") : document.querySelector('[data-tab="search"]')).focus();
+});
+byId("archive-delete").addEventListener("click", () => {
+    byId("archive-confirm").hidden = false;
+    byId("archive-cancel").focus();
+});
+byId("archive-cancel").addEventListener("click", () => {
+    byId("archive-confirm").hidden = true;
+    byId("archive-delete").focus();
+});
+byId("archive-remove").addEventListener("click", async () => {
+    const id = mode().sessionId;
+    const request = state.archiveRequest;
+    if (!id) return;
+    byId("archive-remove").disabled = true;
+    try {
+        const response = await fetch(archiveUrl(id), { method: "DELETE", cache: "no-store" });
+        if (!response.ok) throw new Error();
+        if (state.archiveOpen && state.archiveRequest === request) {
+            byId("archive-confirm").hidden = true;
+            byId("archive-title").focus();
+            await loadArchive(true);
+        }
+    } catch {
+        if (state.archiveOpen && state.archiveRequest === request) {
+            byId("archive-status").textContent = "删除未完成，请重试。";
+        }
+    } finally {
+        byId("archive-remove").disabled = false;
+    }
+});
+byId("archive-export").addEventListener("click", async () => {
+    const id = mode().sessionId;
+    const request = state.archiveRequest;
+    if (!id) return;
+    try {
+        const response = await fetch(archiveUrl(id) + "/export", { cache: "no-store", signal: request?.signal });
+        if (!response.ok) throw new Error();
+        const blob = await response.blob();
+        if (state.archiveRequest !== request || !state.archiveOpen) return;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "职业健康档案.md";
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+        if (state.archiveOpen && state.archiveRequest === request) {
+            byId("archive-status").textContent = "导出未完成，请重试。";
+        }
+    }
+});

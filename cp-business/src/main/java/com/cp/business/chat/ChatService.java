@@ -4,6 +4,7 @@ import com.cp.agent.ChatOrchestrator;
 import com.cp.agent.extract.RiskSlots;
 import com.cp.agent.risk.RiskGradingService;
 import com.cp.agent.safety.SafetyGuard;
+import com.cp.business.archive.ArchiveSink;
 import com.cp.business.session.Session;
 import com.cp.business.session.SessionStore;
 import com.cp.business.web.ApiException;
@@ -28,14 +29,16 @@ public final class ChatService {
     private final SafetyGuard safety;
     private final SessionStore sessions;
     private final SessionRateLimiter limiter;
+    private final ArchiveSink archives;
 
     public ChatService(ChatOrchestrator orchestrator, RiskGradingService grading, SafetyGuard safety,
-                       SessionStore sessions, SessionRateLimiter limiter) {
+                       SessionStore sessions, SessionRateLimiter limiter, ArchiveSink archives) {
         this.orchestrator = orchestrator;
         this.grading = grading;
         this.safety = safety;
         this.sessions = sessions;
         this.limiter = limiter;
+        this.archives = archives;
     }
 
     public Reply chat(String sessionId, String message, String role) {
@@ -63,6 +66,17 @@ public final class ChatService {
                 flags.add("degraded");
                 envelope = copy(envelope, envelope.answer(), envelope.facts(), List.copyOf(flags));
             }
+            if (archivable(turn.intent(), envelope)) {
+                try {
+                    archives.capture(current, turn.session(), turn.intent(), envelope, message);
+                } catch (RuntimeException exception) {
+                    org.slf4j.LoggerFactory.getLogger(ChatService.class)
+                            .warn("档案旁路写入失败，类型={}", exception.getClass().getSimpleName());
+                    var flags = new LinkedHashSet<>(envelope.safetyFlags());
+                    flags.add("archive_failed");
+                    envelope = copy(envelope, envelope.answer(), envelope.facts(), List.copyOf(flags));
+                }
+            }
             result[0] = new Reply(current.sessionId(), turn.intent(), envelope);
             return turn.session();
         });
@@ -70,6 +84,17 @@ public final class ChatService {
             throw new ApiException(HttpStatus.CONFLICT, "SESSION_EXPIRED", "会话已过期，请重新发起。");
         }
         return result[0];
+    }
+
+    private static boolean archivable(Intent intent, AgentEnvelope envelope) {
+        var facts = envelope.facts();
+        return switch (intent) {
+            case RISK_ASSESS -> facts.containsKey("grade");
+            case SELF_CHECK -> facts.containsKey("adviceLevel");
+            case TRAINING -> "grading".equals(facts.get("mode")) || "record".equals(facts.get("mode"));
+            case MATERIAL -> !facts.getOrDefault("templateId", "").isBlank() && !facts.containsKey("pendingField");
+            default -> false;
+        };
     }
 
     private Transition advance(Session session, String message, String role) {

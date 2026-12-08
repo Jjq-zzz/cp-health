@@ -11,6 +11,7 @@
 | [D6.prompt.txt](D6.prompt.txt) | D6 科普 + 症状自查 | ✅ 已执行 | 114 测试全绿，问卷与话术均外置 |
 | [D7.prompt.txt](D7.prompt.txt) | D7 双模式静态前端 | ✅ 已执行 | 117 测试全绿；修了启动路径问题 |
 | [D8.prompt.txt](D8.prompt.txt) | D8 培训考核 + 物料生成 | ✅ 已执行 | 150 测试全绿，5 个 Agent 全部落地 |
+| [D9.prompt.txt](D9.prompt.txt) | D9 职业健康档案落库 | ⬜ 待执行 | H2 默认，匿名 sessionId，可导出可删除 |
 
 ---
 

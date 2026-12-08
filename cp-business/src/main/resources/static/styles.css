@@ -120,3 +120,20 @@ body[data-role="student"] .form-actions, body[data-role="student"] .form-notes {
     .student-nav nav { grid-template-columns: 1fr; }
     .student-nav button { padding-inline: .45em; }
 }
+
+.archive-entry { margin-top: 1rem; }
+#archive { margin-top: 0; }
+.archive-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .55rem; }
+.archive-summary div { border-top: 3px solid var(--teal); background: var(--paper); padding: .55rem; }
+.archive-summary dt { color: var(--muted); }
+.archive-summary dd { font-size: 1.4em; font-weight: 700; margin: 0; }
+.archive-items { list-style: none; padding: 0; margin: 1rem 0; }
+.archive-items:empty { display: none; }
+.archive-items li { display: grid; gap: .15rem; border-top: 1px solid var(--line); padding: .7rem 0; }
+.archive-items time { color: var(--muted); font-size: .86em; }
+.archive-items p { margin: 0; overflow-wrap: anywhere; }
+.danger-button { background: var(--alert); border-color: var(--alert); color: #fff; }
+.danger-button:hover:not(:disabled) { background: #692024; color: #fff; }
+@media (max-width: 480px) {
+    .archive-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

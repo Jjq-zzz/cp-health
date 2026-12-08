@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@org.springframework.test.context.ActiveProfiles("test")
 @SpringBootTest(properties = {"cp.knowledge.dir=../data/standards", "cp.risk.params=../data/params.json"})
 @AutoConfigureMockMvc
 class StaticResourcesTest {
