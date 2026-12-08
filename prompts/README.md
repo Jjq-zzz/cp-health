@@ -9,8 +9,8 @@
 | [D4.prompt.txt](D4.prompt.txt) | D4 路由 + 槽位抽取 + 输出安全层 | ✅ 已执行 | 71 测试全绿（修了 Mockito 替身问题） |
 | [D5.prompt.txt](D5.prompt.txt) | D5 HTTP 接口 + 会话 + 多轮补字段 | ✅ 已执行 | 89 测试全绿（修了 Mockito 环境问题） |
 | [D6.prompt.txt](D6.prompt.txt) | D6 科普 + 症状自查 | ✅ 已执行 | 114 测试全绿，问卷与话术均外置 |
-| [D7.prompt.txt](D7.prompt.txt) | D7 双模式静态前端 | ⬜ 待执行 | 零构建、零 CDN，断网可用 |
-| D8.prompt.txt | D8 物料生成 + 培训考核 | ⬜ | 待写 |
+| [D7.prompt.txt](D7.prompt.txt) | D7 双模式静态前端 | ✅ 已执行 | 117 测试全绿；修了启动路径问题 |
+| [D8.prompt.txt](D8.prompt.txt) | D8 培训考核 + 物料生成 | ✅ 已执行 | 150 测试全绿，5 个 Agent 全部落地 |
 
 ---
 

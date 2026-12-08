@@ -1,6 +1,8 @@
 package com.cp.agent;
 
 import com.cp.agent.edu.EduAgent;
+import com.cp.agent.material.MaterialAgent;
+import com.cp.agent.training.TrainingAgent;
 import com.cp.agent.selfcheck.SelfCheckAgent;
 import com.cp.agent.extract.LlmSlotExtractor;
 import com.cp.agent.extract.RiskSlots;
@@ -29,6 +31,8 @@ public final class ChatOrchestrator {
     private final SlotExtractor extractor;
     private final EduAgent edu;
     private final SelfCheckAgent selfcheck;
+    private final TrainingAgent training;
+    private final MaterialAgent material;
 
     public ChatOrchestrator(RiskAgent riskAgent) {
         this(riskAgent, configuredClient());
@@ -47,6 +51,14 @@ public final class ChatOrchestrator {
 
     public ChatOrchestrator(RiskAgent riskAgent, Router router, SlotExtractor extractor, IntakeGate intake,
                             SafetyGuard safety, EduAgent edu, SelfCheckAgent selfcheck) {
+        this(riskAgent, router, extractor, intake, safety, edu, selfcheck, null, null);
+    }
+
+    public ChatOrchestrator(RiskAgent riskAgent, Router router, SlotExtractor extractor, IntakeGate intake,
+                            SafetyGuard safety, EduAgent edu, SelfCheckAgent selfcheck,
+                            TrainingAgent training, MaterialAgent material) {
+        this.training = training;
+        this.material = material;
         this.edu = edu;
         this.selfcheck = selfcheck;
         this.riskAgent = riskAgent;
@@ -68,6 +80,10 @@ public final class ChatOrchestrator {
     }
 
     public Turn prepare(String userInput, String role) {
+        return prepare(userInput, role, null);
+    }
+
+    public Turn prepare(String userInput, String role, TrainingAgent.Progress progress) {
         var blocked = checkInput(userInput);
         if (blocked != null) {
             return new Turn(Intent.UNKNOWN, role, null, blocked);
@@ -76,6 +92,13 @@ public final class ChatOrchestrator {
             var route = router.route(userInput, role);
             if (route.intent() == Intent.RISK_ASSESS) {
                 return new Turn(route.intent(), route.role(), extractor.extract(userInput), null);
+            }
+            if (route.intent() == Intent.TRAINING && training != null) {
+                var result = training.respond(userInput, progress);
+                return new Turn(route.intent(), route.role(), null, safety.check(result.envelope()), result.progress(), null);
+            }
+            if (route.intent() == Intent.MATERIAL && material != null) {
+                return continueMaterial(userInput, route.role(), MaterialAgent.Request.empty());
             }
             if (route.intent() == Intent.EDU && edu != null) {
                 return new Turn(route.intent(), route.role(), null, safety.check(edu.answer(userInput)));
@@ -90,6 +113,13 @@ public final class ChatOrchestrator {
         } catch (SafetyGuard.BlockedOutput exception) {
             return new Turn(Intent.UNKNOWN, role, null, safety.blockedEnvelope());
         }
+    }
+
+    public Turn continueMaterial(String input, String role, MaterialAgent.Request request) {
+        var blocked = checkInput(input);
+        if (blocked != null) return new Turn(Intent.UNKNOWN, role, null, blocked);
+        var result = material.respond(input, request);
+        return new Turn(Intent.MATERIAL, role, null, safety.check(result.envelope()), null, result.request());
     }
 
     public AgentEnvelope submitSelfCheck(String input) {
@@ -111,6 +141,10 @@ public final class ChatOrchestrator {
                 Disclaimer.of(), flags, Map.of());
     }
 
-    public record Turn(Intent intent, String role, RiskSlots slots, AgentEnvelope envelope) {
+    public record Turn(Intent intent, String role, RiskSlots slots, AgentEnvelope envelope,
+                       TrainingAgent.Progress trainingProgress, MaterialAgent.Request materialRequest) {
+        public Turn(Intent intent, String role, RiskSlots slots, AgentEnvelope envelope) {
+            this(intent, role, slots, envelope, null, null);
+        }
     }
 }

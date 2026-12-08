@@ -2,6 +2,8 @@ package com.cp.business.config;
 
 import com.cp.agent.ChatOrchestrator;
 import com.cp.agent.edu.EduAgent;
+import com.cp.agent.material.MaterialAgent;
+import com.cp.agent.training.TrainingAgent;
 import com.cp.agent.selfcheck.SelfCheckAgent;
 import com.cp.agent.extract.LlmSlotExtractor;
 import com.cp.agent.extract.RuleBasedExtractor;
@@ -28,7 +30,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.io.ResourceLoader;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -57,10 +58,8 @@ public class ChatConfiguration {
     }
 
     @Bean
-    StandardsLoader standardsLoader(ResourceLoader resources, @Value("${cp.knowledge.dir}") String directory)
-            throws IOException {
-        String location = directory.startsWith("file:") ? directory : Path.of(directory).toUri().toString();
-        return new StandardsLoader(resources.getResource(location).getFile().toPath());
+    StandardsLoader standardsLoader(@Value("${cp.knowledge.dir}") String directory) {
+        return new StandardsLoader(DataPaths.resolveDirectory(directory));
     }
 
     @Bean
@@ -90,7 +89,7 @@ public class ChatConfiguration {
 
     @Bean
     RiskGradingService riskGradingService(@Value("${cp.risk.params}") String path) throws IOException {
-        return new RiskGradingService(RiskParameters.load(Path.of(path)));
+        return new RiskGradingService(RiskParameters.load(DataPaths.resolveFile(path)));
     }
 
     @Bean
@@ -120,16 +119,31 @@ public class ChatConfiguration {
     }
 
     @Bean
-    SelfCheckAgent selfCheckAgent(@Value("${cp.selfcheck.path:${cp.risk.params}}") String path) throws IOException {
-        Path config = Path.of(path);
-        return new SelfCheckAgent(config.getFileName().toString().equals("params.json")
-                ? config.resolveSibling("selfcheck.json") : config);
+    SelfCheckAgent selfCheckAgent(@Value("${cp.selfcheck.path:}") String configured,
+                                  @Value("${cp.risk.params}") String riskParams) throws IOException {
+        Path config = configured.isBlank()
+                ? DataPaths.resolveFile(riskParams).resolveSibling("selfcheck.json")
+                : DataPaths.resolveFile(configured);
+        return new SelfCheckAgent(config);
+    }
+
+    @Bean
+    TrainingAgent trainingAgent(KnowledgeCorpus corpus, @Value("${cp.training.path:data/exam.json}") String path)
+            throws IOException {
+        return new TrainingAgent(DataPaths.resolveFile(path), corpus.chunks(), Clock.systemUTC());
+    }
+
+    @Bean
+    MaterialAgent materialAgent(SafeRetriever retriever, LlmSettings settings, LlmClient client,
+                                @Value("${cp.material.path:data/material-templates.json}") String path) throws IOException {
+        return new MaterialAgent(DataPaths.resolveFile(path), retriever, configured(settings) ? client : null);
     }
 
     @Bean
     ChatOrchestrator chatOrchestrator(RiskAgent riskAgent, Router router, SlotExtractor extractor, IntakeGate intake,
-                                      SafetyGuard safety, EduAgent edu, SelfCheckAgent selfcheck) {
-        return new ChatOrchestrator(riskAgent, router, extractor, intake, safety, edu, selfcheck);
+                                      SafetyGuard safety, EduAgent edu, SelfCheckAgent selfcheck,
+                                      TrainingAgent training, MaterialAgent material) {
+        return new ChatOrchestrator(riskAgent, router, extractor, intake, safety, edu, selfcheck, training, material);
     }
 
     @Bean

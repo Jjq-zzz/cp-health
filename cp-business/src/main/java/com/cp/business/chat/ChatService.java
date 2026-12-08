@@ -73,6 +73,9 @@ public final class ChatService {
     }
 
     private Transition advance(Session session, String message, String role) {
+        if ("materialTemplate".equals(session.pendingField()) || "materialAudience".equals(session.pendingField())) {
+            return materialTurn(session, orchestrator.continueMaterial(message, session.role(), session.materialRequest()));
+        }
         if (PENDING_SELF_CHECK.equals(session.pendingField())) {
             return selfCheckTurn(session, session.role(), orchestrator.submitSelfCheck(message));
         }
@@ -92,7 +95,15 @@ public final class ChatService {
             return evaluate(session, session.role(), slots, session.unknownFields(), false);
         }
 
-        var turn = orchestrator.prepare(message, role == null ? session.role() : role);
+        var turn = orchestrator.prepare(message, role == null ? session.role() : role, session.trainingProgress());
+        if (turn.trainingProgress() != null) {
+            var updated = session.advance(turn.role(), session.collectedSlots(), null, session.unknownFields(), turn.intent())
+                    .withTraining(turn.trainingProgress());
+            return new Transition(updated, turn.intent(), turn.envelope());
+        }
+        if (turn.materialRequest() != null) {
+            return materialTurn(session, turn);
+        }
         if (turn.intent() == Intent.SELF_CHECK && "selfcheck".equals(turn.envelope().agent())) {
             return selfCheckTurn(session, turn.role(), turn.envelope());
         }
@@ -101,6 +112,14 @@ public final class ChatService {
                     session.unknownFields(), turn.intent()), turn.intent(), turn.envelope());
         }
         return evaluate(session, turn.role(), turn.slots(), session.unknownFields(), false);
+    }
+
+    private static Transition materialTurn(Session session, ChatOrchestrator.Turn turn) {
+        if (turn.materialRequest() == null) return new Transition(session, turn.intent(), turn.envelope());
+        String pending = turn.envelope().facts().get("pendingField");
+        var updated = session.advance(turn.role(), session.collectedSlots(), pending, session.unknownFields(), turn.intent())
+                .withMaterial(pending == null ? null : turn.materialRequest());
+        return new Transition(updated, turn.intent(), turn.envelope());
     }
 
     private static Transition selfCheckTurn(Session session, String role, AgentEnvelope envelope) {

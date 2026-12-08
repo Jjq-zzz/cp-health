@@ -215,6 +215,36 @@ class ChatHttpTest {
         assertEquals(calls, modelCalls.get());
     }
 
+    @Test
+    void d8TrainingResumesAcrossAnotherIntent() throws Exception {
+        String start = chat(null, "我想参加岗前培训考核");
+        String id = id(start);
+        var quiz = event(start, "envelope");
+        assertEquals("quiz", quiz.at("/facts/mode").asText());
+        assertFalse(quiz.toString().contains("answerIndex"));
+        var result = event(chat(id, "{\"questionId\":\"q1\",\"choice\":1}"), "envelope");
+        assertEquals("grading", result.at("/facts/mode").asText());
+        assertEquals("第三十六条", result.path("citations").get(0).path("clause").asText());
+        chat(id, "谢谢");
+        var resumed = event(chat(id, "继续答题"), "envelope");
+        assertEquals("1", resumed.at("/facts/answered").asText());
+        assertEquals("q1", resumed.at("/facts/wrongIds").asText());
+    }
+
+    @Test
+    void d8MaterialCollectsMissingFieldsAndFallsBackOffline() throws Exception {
+        String start = chat(null, "请帮我生成宣教物料");
+        String id = id(start);
+        assertEquals("materialTemplate", sessions.get(id).pendingField());
+        var template = event(chat(id, "短视频脚本"), "envelope");
+        assertEquals("materialAudience", template.at("/facts/pendingField").asText());
+        var draft = event(chat(id, "给建筑工人，口语"), "envelope");
+        assertEquals("short_video", draft.at("/facts/templateId").asText());
+        assertEquals("建筑工人", draft.at("/facts/audience").asText());
+        assertTrue(draft.path("answer").asText().contains("离线模板草稿"));
+        assertNull(sessions.get(id).pendingField());
+    }
+
     private String chat(String id, String text) throws Exception {
         var body = id == null ? Map.of("message", text, "role", "worker")
                 : Map.of("sessionId", id, "message", text, "role", "worker");

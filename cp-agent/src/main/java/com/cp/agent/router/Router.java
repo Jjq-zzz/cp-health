@@ -1,6 +1,7 @@
 package com.cp.agent.router;
 
 import com.cp.agent.edu.PreventionLevel;
+import com.cp.agent.training.TrainingAgent;
 import com.cp.agent.selfcheck.SelfCheckAgent;
 import com.cp.agent.llm.LlmClient;
 import com.cp.agent.llm.LlmException;
@@ -22,7 +23,7 @@ public final class Router {
     private static final Pattern STUDENT = Pattern.compile("我是.{0,5}(?:学生|学员|研究生)|我(?:在|刚)上学");
     private static final Pattern WORKER = Pattern.compile("我(?:是|当|做).{0,6}(?:工人|掘进工|凿岩工|采煤工|矿工)|我们车间|我的岗位|我在.{0,6}(?:矿|井下|车间)");
     private static final List<RouteRule> RULES = List.of(
-            new RouteRule(Intent.MATERIAL, "短视频|脚本|海报|宣传文案|宣教材料|宣传物料"),
+            new RouteRule(Intent.MATERIAL, "短视频|脚本|海报|顺口溜|班前会|宣传文案|宣教材料|宣教物料|宣传物料|生成物料"),
             new RouteRule(Intent.SELF_CHECK, "自查|自测|自我检查"),
             new RouteRule(Intent.TRAINING, "培训|考试|考核|题库"),
             new RouteRule(Intent.EDU, "(?:多久|多长时间|每隔多久|多长间隔).{0,8}(?:查|检)|体检周期|检查周期|科普|什么是|如何防护|怎么防护"),
@@ -44,6 +45,9 @@ public final class Router {
     public RouteResult route(String userInput, String role) {
         String text = userInput == null ? "" : userInput;
         String resolvedRole = resolveRole(text, role);
+        if (TrainingAgent.looksLikeAnswer(text) || text.strip().matches("开始答题|继续答题|重新答题")) {
+            return new RouteResult(Intent.TRAINING, resolvedRole, 1, "命中培训答题格式");
+        }
         if (SelfCheckAgent.looksLikeAnswers(text)) {
             return new RouteResult(Intent.SELF_CHECK, resolvedRole, 1, "命中自查答题格式");
         }

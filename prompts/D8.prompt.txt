@@ -1,0 +1,163 @@
+你是资深 Java 后端工程师。本次只做项目的 D8 阶段：补齐最后两个 Agent —— 培训考核（training）与宣教物料生成（material）。
+
+════════ 【背景】 ════════
+
+项目：基于多 Agent 的尘肺病职业健康预防系统
+目录：D:\1\Documents\基于多 Agent 的尘肺病职业健康预防系统
+      ⚠️ 路径含中文与空格
+
+已完成并全绿（117 个测试）：
+- D2 cp-knowledge：检索 + IntakeGate（9）
+- D3 cp-agent/risk：确定性分级（19）
+- D4 cp-agent：Router / 抽取 / 安全层（43）
+- D5 cp-business：/api/chat(SSE) / 会话 / 多轮补字段（19）
+- D6 edu + selfcheck（24）
+- D7 双模式静态前端 + 静态资源测试（3）
+
+现状：Router 能识别 TRAINING 与 MATERIAL，但返回「该能力建设中」占位信封。
+本次补齐，5 个 Agent 全部落地。
+
+环境约束：禁止使用 Mockito（本机 inline mock maker 不可用）。单元测试不联网、不需要 Key。
+
+════════ 【目标】 ════════
+
+1. 新增 training Agent：题库考核 + 逐题纠错 + 及格出「培训记录」。
+2. 新增 material Agent：4 类宣教物料生成，带事实约束。
+3. 题库与物料模板全部外置到 data/ 下，不写死在 Java 里。
+4. Router 与 ChatOrchestrator 接上两者。
+5. 写测试，不联网、不需要 Key。
+
+不接数据库（D9 才做档案落库）。不改前端结构（D7 已留好入口）。
+
+════════ 【契约】 ════════
+
+■ data/exam.json（新增，题库外置）
+  {
+    "_note": "题目依据 data/standards 下的法条与标准条款编写，答案与解析需人工复核",
+    "passScore": 80,
+    "questions": [
+      {"id":"q1","stem":"用人单位应当为劳动者建立哪种档案？",
+       "options":["职业健康监护档案","考勤档案","工资档案","培训档案"],
+       "answerIndex":0,
+       "explanation":"《职业病防治法》第三十六条要求用人单位为劳动者建立职业健康监护档案。",
+       "sourceClause":"职业病防治法 第三十六条"},
+      ...
+    ]
+  }
+  要求：≥15 题；每题必须有 explanation 与 sourceClause；
+  sourceClause 必须能在 data/standards 下找到对应条款（写测试校验存在性）。
+
+■ training Agent 行为
+  流程（三态，状态存 Session，Agent 无状态）：
+  1) 未开始 → 返回题目列表（**不得含 answerIndex**）+ 「开始答题」动作
+  2) 答题中 → 接收 {"questionId","choice"}：
+     答对：短肯定 + 一句解析
+     答错：鼓励式纠错 + 正确选项 + 解析 + 引用 sourceClause
+  3) 全部答完 → 出成绩：
+     score ≥ passScore → 「培训记录」：含得分、错题清单、完成时间，
+                        并明确写「本记录为系统学习凭证，不是官方资格证书」
+     score <  passScore → 列错题 + 建议重做，不发凭证
+
+  输出 facts 至少含：mode("quiz"/"grading"/"record")、score、total、wrongIds
+  safetyFlags 必含 "no_diagnosis"
+
+■ data/material-templates.json（新增，模板外置）
+  {
+    "_note": "物料模板；涉及数字必须来自检索结果",
+    "templates": [
+      {"id":"short_video","name":"短视频脚本","maxSeconds":60,
+       "sections":["钩子","错误示范","正确做法","行动号召"]},
+      {"id":"jingle","name":"顺口溜","sections":["开场","要点","结尾"]},
+      {"id":"poster","name":"海报文案","sections":["主标题","副标题","三条要点"]},
+      {"id":"briefing","name":"班前会讲稿","maxSeconds":180,
+       "sections":["为什么讲","怎么做","记住一句话"]}
+    ]
+  }
+
+■ material Agent 行为
+  输入：模板 id、受众（建筑工人/矿工/喷浆工等）、语气（口语/方言/正式）
+  输出 AgentEnvelope：
+    answer = 完整物料文本（按模板 sections 分段）
+    facts 含 templateId、audience、tone、wordCount
+  规则：
+  - 有 LlmClient 时调模型生成；无 LlmClient 时用**离线模板**（预置骨架 + 占位），
+    保证断网可演示，但必须在 answer 中标注「离线模板草稿」。
+  - **凡出现数字（限值、年限、周期、标准号），必须来自 SafeRetriever 检索结果**；
+    检索不到就不许出现该数字，宁可写"按国家标准要求"这类定性表述。
+  - 禁止：承诺疗效（治好/根治/百分百/保证）、诊断性表述、伪造官方证书。
+  - 生成物是宣教材料，不是医疗建议：结尾必须带一句行动号召（戴好口罩/定期体检/去防治院）。
+
+■ Router / 编排
+  - TRAINING → training Agent（首轮返回题目）
+  - MATERIAL → 若缺模板/受众，先追问（复用 D5 的 pendingField 机制思路，但字段不同），
+    齐了再生成。
+
+════════ 【测试】 ════════
+
+不联网、不用 Mockito、不需要 Key。至少 20 个用例：
+
+题库
+1. data/exam.json 加载成功，题数 ≥15
+2. 返回题目时 **不含 answerIndex 字段**（防止前端可作弊）
+3. 每题 sourceClause 能在 data/standards 语料中找到对应条款（存在性校验）
+4. 题库外置验证：临时目录里改题干，加载后题面随之变化
+
+答题
+5. 答对 → 反馈含"正确"类表述 + 解析片段
+6. 答错 → 反馈含正确选项 + 解析 + 引用条款
+7. 越界题号 / 重复作答 → 友好提示，不抛异常
+8. 中途退出再进入 → 保留已答进度
+
+成绩
+9. 全对 → score=100，出「培训记录」，且文案含"不是官方资格证书"
+10. 得分恰好 = passScore（80）→ 及格，出记录（边界）
+11. 得分 79 → 不及格，不发记录，列出错题
+12. 成绩信封 disclaimer == Disclaimer.of()，flags 含 no_diagnosis
+
+物料
+13. 4 个模板 id 都能生成，返回非空 answer
+14. 无 LlmClient 时走离线模板，answer 含"离线模板草稿"标记
+15. 生成物中出现数字时，该数字必须能在检索结果中找到（用固定语料断言）
+16. 生成物不含"治好|根治|百分百|保证|确诊|治愈率"
+17. 模板与受众外置：改 material-templates.json 的名称，输出随之变化
+
+接线
+18. Router：「我要做个防尘口罩的短视频脚本」→ MATERIAL
+19. Router：「我想参加岗前培训考核」→ TRAINING
+20. 越界输入 → IntakeGate 拦截，零模型调用
+
+════════ 【验收】 ════════
+
+1) mvn -q -DskipTests package     → 退出码 0
+2) mvn test                        → 全绿，总数 ≥ 137（原 117 + ≥20）
+3) 依赖检查：mvn -pl cp-business dependency:tree | Select-String 'spring-ai|openai|okhttp|retrofit'
+   → 应无输出
+4) 启动应用（无 Key，注意：mvn -pl cp-business spring-boot:run 的工作目录是模块目录，
+   路径解析已由 DataPaths 处理），curl 验证：
+   ① 「我想参加岗前培训考核」→ 返回题目且不含 answerIndex
+   ② 「我要做个防尘口罩的短视频脚本，给建筑工人，口语一点」→ 返回物料
+   贴出两个 envelope 原文
+5) 全库扫描：Java 源码与 data 目录中不得出现"官方证书""资格证书"（除"不是官方资格证书"这句否定表述）
+
+任何一条不通过，自行修复后重跑，不要以"已完成"结束。
+
+════════ 【禁令】 ════════
+
+1. 禁止使用 Mockito。
+2. 禁止把题库或模板写死在 Java 里，必须在 data/ 下。
+3. 禁止在返回题目时附带答案索引或解析。
+4. 禁止输出官方证书、资格证书、编号可查的凭证类表述。
+5. 禁止物料中出现无检索依据的数字。
+6. 禁止承诺疗效或诊断。
+7. 禁止接数据库；成绩只在会话内有效（D9 再落库）。
+8. 禁止改 /api/chat 契约与前端结构。
+9. 不要向我提问。不确定时按"宁可少写数字、不可编造"原则决定并记录。
+
+════════ 【报告】 ════════
+
+一、新增/修改文件清单
+二、5 条验收命令的真实输出片段
+三、题库 15 题清单（题干 + 对应 sourceClause），便于人工复核
+四、两个 envelope 原文（题目列表 / 物料生成）
+五、及格与不及格两种成绩话术原文
+六、遗留问题（明确写：成绩未落库、物料未做异步、真实模型未验证）
