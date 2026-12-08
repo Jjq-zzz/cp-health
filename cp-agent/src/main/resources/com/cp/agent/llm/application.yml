@@ -1,0 +1,6 @@
+cp:
+  llm:
+    base-url: ""
+    api-key: ""
+    model: ""
+    timeout-seconds: 15

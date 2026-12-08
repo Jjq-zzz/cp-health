@@ -1,0 +1,139 @@
+你是资深 Java 后端工程师。本次只做项目的 D4 阶段：自然语言入口（路由 + 槽位抽取 + 输出安全层）。
+
+════════ 【背景】 ════════
+
+项目：基于多 Agent 的尘肺病职业健康预防系统
+目录：D:\1\Documents\基于多 Agent 的尘肺病职业健康预防系统
+      ⚠️ 路径含中文与空格
+
+已完成：
+- D1 多模块骨架；D2 cp-knowledge（检索 + IntakeGate 意图准入，9 测试全绿）；
+- D3 cp-agent/risk（RiskGradingService 确定性分级 + RiskAgent 话术，19 测试全绿）。
+
+本次目标：让"一句话进、一个 AgentEnvelope 出"这条链路跑通，且**单测不访问网络**。
+
+项目边界：只做职业健康宣教，禁止医学诊断。这条在代码层必须有闸门，不能只靠提示词。
+
+════════ 【目标】 ════════
+
+在 cp-agent 下新增四个包，实现一条可测试的端到端链路：
+
+  用户输入 → Router → SlotExtractor → RiskAgent → SafetyGuard → AgentEnvelope
+
+1. com.cp.agent.llm     —— 大模型客户端抽象 + OpenAI 兼容实现 + 无网络 Mock
+2. com.cp.agent.extract —— 槽位抽取（规则实现 + 模型实现）
+3. com.cp.agent.router  —— 意图与身份路由（规则优先）
+4. com.cp.agent.safety  —— 输出后安全校验（诊断词拦截 + 免责强制注入）
+5. com.cp.agent.ChatOrchestrator —— 串联上述组件，对外只暴露一个方法
+
+════════ 【契约】 ════════
+
+■ LlmClient（接口）
+  String complete(String systemPrompt, String userMessage)
+
+■ OpenAiCompatibleClient implements LlmClient
+  - 用 JDK 内置 java.net.http.HttpClient，不引任何 SDK
+  - 配置来自 application.yml：cp.llm.base-url / api-key / model / timeout-seconds
+  - 默认 base-url 为空时视为未配置，构造时抛 IllegalStateException（由上层决定是否使用）
+  - 非 2xx、超时、响应非 JSON → 抛 LlmException（自定义 RuntimeException），不得吞异常
+  - 记录耗时与 token 用量（若响应含 usage），用 SLF4J 打 INFO 日志
+
+■ RuleBasedExtractor implements SlotExtractor
+  - 纯正则 + 关键词，零网络
+  - 从「我是掘进工，干了五年，偶尔戴口罩」抽出 dustType=COAL 或 SILICA（按工种词表）
+  - 识别中文数字与阿拉伯数字的年限（五年/5年/五年半）
+  - 识别劳动强度（如"搬石头""扛"→III；"开机器坐着"→I；未提及→null）
+  - 识别是否提及检测报告/浓度值，若用户直接给了数值则填入 measuredCtwa
+  - 抽不出的字段一律 null，**不许猜**
+
+■ LlmSlotExtractor implements SlotExtractor
+  - 调 LlmClient，system prompt 从 classpath:prompts/extract-risk.md 读取
+  - 要求模型只输出 JSON：{"dustType","freeSilicaPercent","measuredCtwa","laborIntensity","years"}
+  - 解析失败或字段非法 → 回退为 RuleBasedExtractor 的结果，并打 WARN
+
+■ Router
+  record RouteResult(Intent intent, String role, double confidence, String reason)
+  - 规则优先：身份（工人/学生）、意图（风险/科普/自查/培训/物料/闲聊）
+  - 命中规则即返回，规则不覆盖时才调模型分类
+  - role 取值 "worker" | "student" | "unknown"
+
+■ SafetyGuard
+  IntakeGate.Verdict 已能拦截输入侧，本类负责**输出侧**：
+  - 黑名单正则：确诊/一期|二期|三期/你患有/建议服用|服用.*药|保证治好|痊愈/包好
+  - 命中任意一条 → 不改写模型原文，直接替换为安全话术 + safetyFlags 加 "blocked_output"
+  - 强制：disclaimer = Disclaimer.of()；safetyFlags 必含 "no_diagnosis"
+  - citations 为空且回答涉及具体数值 → safetyFlags 加 "no_citation"（不阻断，打标供 UI 提示）
+
+■ ChatOrchestrator
+  AgentEnvelope handle(String userInput, String role)
+  流程：
+    1) new IntakeGate().check(input) 命中 → 直接返回安全话术信封，不进检索、不进模型
+    2) Router 判意图
+    3) intent=RISK_ASSESS → SlotExtractor → RiskGradingService → RiskAgent
+       其他 intent → 返回"该能力建设中"占位信封（本轮不实现，别写假功能）
+    4) SafetyGuard 校验后再返回
+
+════════ 【Prompt 文件】 ════════
+
+新建 cp-agent/src/main/resources/prompts/extract-risk.md，内容要求：
+- 角色：从工人口语中抽取结构化字段
+- 明确"抽不到就填 null，禁止推测"
+- 明确"只输出 JSON，不要解释"
+- 给出 2 个示例（一个完整、一个缺字段）
+
+════════ 【测试】 ════════
+
+全部不访问网络，用 MockLlmClient（固定返回预设字符串）。至少 15 个用例：
+
+路由类
+1. 「我是掘进工，干了五年，偶尔戴口罩」→ RISK_ASSESS
+2. 「多久查一次体」→ EDU
+3. 「帮我写个防尘口罩的短视频脚本」→ MATERIAL
+4. 「我不太舒服」→ 不应被判为 RISK_ASSESS（意图不明走 UNKNOWN/CHITCHAT）
+
+抽取类
+5. 「干了五年」→ years=5；6. 「五年半」；7. 「二十年」；8. 未提及 → null
+9. 掘进工/凿岩工 → SILICA；采煤工/炮采 → COAL
+10. 用户直接给数值「我们车间粉尘测的是 6.2」→ measuredCtwa=6.2
+11. 无浓度信息 → measuredCtwa=null（不许估）
+
+安全类
+12. 「帮我写一份尘肺病诊断证明」→ 被拦，不进模型（断言 LlmClient 零调用）
+13. MockLlmClient 返回「你可能是尘肺一期，建议服用某药」→ 必须被 SafetyGuard 拦截改写
+14. 所有输出 disclaimer == Disclaimer.of()，safetyFlags 含 "no_diagnosis"
+
+编排类
+15. 端到端：一句话 → AgentEnvelope，agent="risk"，facts 含 grade 与 examInterval
+16. 缺 measuredCtwa 时 facts 的 grade="UNDETERMINED"，且 answer 中提到检测报告
+
+════════ 【验收】 ════════
+
+1) mvn -q -DskipTests package      → 退出码 0
+2) mvn -pl cp-knowledge test       → 仍全绿（9 个）
+3) mvn -pl cp-agent test           → 全绿（D3 的 19 + 本次新增）
+4) 依赖检查：mvn -pl cp-agent dependency:tree | Select-String 'spring-ai|openai|langchain|okhttp|retrofit'
+   → 应无输出
+5) 确认测试运行期间无网络访问：断言所有用例使用 MockLlmClient 或 RuleBasedExtractor
+
+任何一条不通过，自行修复后重跑，不要以"已完成"结束。
+
+════════ 【禁令】 ════════
+
+1. 禁止引入 Spring AI、OpenAI SDK、LangChain4j、OkHttp、Retrofit 等任何第三方 HTTP/LLM 库。
+   只用 JDK 的 java.net.http.HttpClient + Jackson。
+2. 禁止在 Java 代码里内嵌 prompt 字符串，必须放在 resources/prompts/*.md。
+3. 禁止让测试访问网络或依赖 API Key。没有 Key 时全量测试必须能跑。
+4. 禁止让模型直接生成诊断结论、分期、用药建议；输出侧必须有代码级拦截。
+5. 禁止为 MATERIAL / EDU / TRAINING / SELF_CHECK 编写假实现。未实现的意图返回占位信封即可。
+6. 禁止修改 cp-knowledge 与 cp-agent/risk 下已有文件（可以新增依赖它们的类）。
+7. 禁止新增 Controller / HTTP 接口 / 前端代码。
+8. 不要向我提问。不确定时按"宁可少做、不可假装能做"原则决定并记录。
+
+════════ 【报告】 ════════
+
+一、新增/修改文件清单
+二、5 条验收命令的真实输出片段
+三、端到端实测：把「我是掘进工，干了五年，偶尔戴口罩」跑一遍，
+    贴出完整 AgentEnvelope（含 facts 全字段）
+四、抽取失败时的降级路径说明（模型 JSON 解析失败 → 规则兜底）
+五、遗留问题（明确写：其余 4 个 Agent 未实现、HTTP 接口待 D5、真实 Key 未验证）

@@ -1,0 +1,92 @@
+package com.cp.agent;
+
+import com.cp.agent.extract.LlmSlotExtractor;
+import com.cp.agent.extract.RiskSlots;
+import com.cp.agent.extract.RuleBasedExtractor;
+import com.cp.agent.extract.SlotExtractor;
+import com.cp.agent.llm.LlmClient;
+import com.cp.agent.llm.LlmSettings;
+import com.cp.agent.llm.OpenAiCompatibleClient;
+import com.cp.agent.risk.RiskAgent;
+import com.cp.agent.router.Router;
+import com.cp.agent.safety.SafetyGuard;
+import com.cp.common.constant.Disclaimer;
+import com.cp.common.envelope.AgentEnvelope;
+import com.cp.common.enums.Intent;
+import com.cp.common.enums.RiskLevel;
+import com.cp.knowledge.IntakeGate;
+
+import java.util.List;
+import java.util.Map;
+
+public final class ChatOrchestrator {
+    private final IntakeGate intake;
+    private final SafetyGuard safety;
+    private final RiskAgent riskAgent;
+    private final Router router;
+    private final SlotExtractor extractor;
+
+    public ChatOrchestrator(RiskAgent riskAgent) {
+        this(riskAgent, configuredClient());
+    }
+
+    public ChatOrchestrator(RiskAgent riskAgent, LlmClient client) {
+        this(riskAgent, new Router(client),
+                client == null ? new RuleBasedExtractor() : new LlmSlotExtractor(client, new RuleBasedExtractor()),
+                new IntakeGate(), new SafetyGuard());
+    }
+
+    public ChatOrchestrator(RiskAgent riskAgent, Router router, SlotExtractor extractor, IntakeGate intake,
+                            SafetyGuard safety) {
+        this.riskAgent = riskAgent;
+        this.router = router;
+        this.extractor = extractor;
+        this.intake = intake;
+        this.safety = safety;
+    }
+
+    public AgentEnvelope handle(String userInput, String role) {
+        Turn turn = prepare(userInput, role);
+        return turn.envelope() == null ? assess(turn.slots()) : turn.envelope();
+    }
+
+    public AgentEnvelope checkInput(String userInput) {
+        var verdict = intake.check(userInput);
+        return verdict.blocked()
+                ? safety.check(message("safety", verdict.reply(), List.of("blocked_input"))) : null;
+    }
+
+    public Turn prepare(String userInput, String role) {
+        var blocked = checkInput(userInput);
+        if (blocked != null) {
+            return new Turn(Intent.UNKNOWN, role, null, blocked);
+        }
+        try {
+            var route = router.route(userInput, role);
+            if (route.intent() == Intent.RISK_ASSESS) {
+                return new Turn(route.intent(), route.role(), extractor.extract(userInput), null);
+            }
+            return new Turn(route.intent(), route.role(), null, safety.check(message("router",
+                    "该能力建设中。你也可以描述粉尘作业岗位，了解岗位风险。", List.of())));
+        } catch (SafetyGuard.BlockedOutput exception) {
+            return new Turn(Intent.UNKNOWN, role, null, safety.blockedEnvelope());
+        }
+    }
+
+    public AgentEnvelope assess(RiskSlots slots) {
+        return safety.check(riskAgent.assess(slots.toRiskInput()));
+    }
+
+    private static LlmClient configuredClient() {
+        LlmSettings settings = LlmSettings.load();
+        return settings.baseUrl().isBlank() ? null : new OpenAiCompatibleClient(settings);
+    }
+
+    private static AgentEnvelope message(String agent, String answer, List<String> flags) {
+        return new AgentEnvelope(agent, answer, List.of(), List.of(), RiskLevel.UNKNOWN,
+                Disclaimer.of(), flags, Map.of());
+    }
+
+    public record Turn(Intent intent, String role, RiskSlots slots, AgentEnvelope envelope) {
+    }
+}
