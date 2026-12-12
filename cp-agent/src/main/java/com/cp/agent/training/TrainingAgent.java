@@ -132,12 +132,15 @@ public final class TrainingAgent {
                 .collect(Collectors.joining("\n\n"));
         var facts = new LinkedHashMap<>(facts("quiz", progress));
         facts.put("questions", publicQuestions);
+        facts.put("answeredIds", String.join(",", progress.answers().keySet()));
         return envelope(intro + "\n\n" + text, List.of(), List.of(new Action("start_quiz", "开始答题")), facts);
     }
 
     private AgentEnvelope grading(String feedback, Progress progress, List<Citation> sources) {
+        var facts = new LinkedHashMap<>(facts("grading", progress));
+        facts.put("answeredIds", String.join(",", progress.answers().keySet()));
         return envelope(feedback + "\n已答 " + progress.answers().size() + " / " + questions.size() + " 题。",
-                sources, List.of(), facts("grading", progress));
+                sources, List.of(), facts);
     }
 
     private Result record(Progress progress, String feedback, List<Citation> sources) {

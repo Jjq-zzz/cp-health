@@ -86,7 +86,35 @@ for (const node of document.body.querySelectorAll("*")) {
             "最小高宽 " + style.minHeight + " × " + style.minWidth + "，需确认实际点击区域");
     }
 }
+// 计算样式基线：只在原有检查跑完后补齐动态节点并采集，不改动上面的判定。
+const answerRoot = document.querySelector("#answer");
+if (answerRoot && !answerRoot.querySelector(".answer-lead")) {
+    answerRoot.insertAdjacentHTML("afterbegin", "<p class='answer-lead'>示例小标题</p>");
+}
+const citationRoot = document.querySelector("#citation-list");
+if (citationRoot && !citationRoot.querySelector(".citation-summary")) {
+    const summary = citationRoot.querySelector(".citation summary");
+    if (summary) summary.insertAdjacentHTML("afterbegin", "<span class='citation-summary'>引用标题</span>");
+}
+const styleProbes = [
+    ".site-header", ".site-header .brand-name", "#worker-title", ".lead", "#answer",
+    ".answer-lead", ".citation", ".citation-summary", "button.primary", "#message",
+];
+const styleProps = ["fontFamily", "fontSize", "fontWeight", "color", "backgroundColor",
+    "letterSpacing", "lineHeight", "borderRadius"];
+const styles = {};
+for (const selector of styleProbes) {
+    const node = document.querySelector(selector);
+    if (!node) {
+        styles[selector] = null;
+        continue;
+    }
+    const computed = getComputedStyle(node);
+    const record = {};
+    for (const property of styleProps) record[property] = computed[property];
+    styles[selector] = record;
+}
 const output = document.createElement("pre");
 output.id = "audit-result";
-output.textContent = JSON.stringify({rows, textCount, touchCount, lowest, width: innerWidth});
+output.textContent = JSON.stringify({rows, textCount, touchCount, lowest, width: innerWidth, styles});
 document.body.replaceChildren(output);

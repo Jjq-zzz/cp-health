@@ -1,0 +1,22 @@
+# Render 部署蓝图：把仓库连到 Render 后按此文件创建 Web 服务。
+# 说明：
+#   1. 免费档 512MB 内存、闲置 15 分钟休眠（首次访问约 50 秒冷启动）、无持久磁盘，
+#      档案库在重启后清空；需要长期在线与持久档案时改 plan 为 starter 并挂载磁盘。
+#   2. 三个模型变量标了 sync: false，部署时由 Render 后台手工填写，不写进仓库。
+services:
+  - type: web
+    name: cp-health
+    runtime: docker
+    plan: free
+    # 新加坡节点离国内最近，访问延迟相对较低。
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: CP_LLM_BASE_URL
+        sync: false
+      - key: CP_LLM_MODEL
+        sync: false
+      - key: CP_LLM_API_KEY
+        sync: false

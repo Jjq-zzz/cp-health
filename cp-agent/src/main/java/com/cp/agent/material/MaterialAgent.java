@@ -37,8 +37,14 @@ public final class MaterialAgent {
     private final SafeRetriever retrieval;
     private final LlmClient client;
     private final String prompt;
+    private final boolean deferGeneration;
 
     public MaterialAgent(Path path, SafeRetriever retrieval, LlmClient client) throws IOException {
+        this(path, retrieval, client, false);
+    }
+
+    public MaterialAgent(Path path, SafeRetriever retrieval, LlmClient client, boolean deferGeneration) throws IOException {
+        this.deferGeneration = deferGeneration;
         try (var input = Files.newInputStream(path)) {
             library = JSON.readValue(input, Library.class);
         }
@@ -77,8 +83,19 @@ public final class MaterialAgent {
                     "materialAudience", List.of()), request);
         }
         var complete = new Request(templateId, audience, tone.isEmpty() ? "口语" : tone);
-        var selected = library.templates().stream().filter(item -> item.id().equals(templateId)).findFirst().orElseThrow();
-        return new Result(generate(selected, complete), complete);
+        if (deferGeneration) {
+            return new Result(envelope("物料待生成。", complete, "materialGeneration", List.of()), complete);
+        }
+        return new Result(complete(complete), complete);
+    }
+
+    public AgentEnvelope complete(Request request) {
+        var template = library.templates().stream().filter(item -> item.id().equals(request.templateId()))
+                .findFirst().orElseThrow();
+        if (!library.audiences().containsKey(request.audience()) || !library.tones().contains(request.tone())) {
+            throw new IllegalArgumentException("物料受众或语气无效");
+        }
+        return generate(template, request);
     }
 
     private AgentEnvelope generate(Template template, Request request) {

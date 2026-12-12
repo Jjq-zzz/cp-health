@@ -2,8 +2,8 @@
 
 | 文件 | 阶段 | 状态 | 说明 |
 |---|---|---|---|
-| [D1.prompt.txt](D1.prompt.txt) | D1 脚手架 | ✅ 已执行 | 纯提示词，直接喂 Codex |
-| [D1-scaffold-codex.md](D1-scaffold-codex.md) | D1 | ✅ | 用法说明 + 通用六段框架 + 翻车补救话术 |
+| [D1.prompt.txt](D1.prompt.txt) | D1 脚手架 | ✅ 已执行 | 纯提示词，直接喂 TraeAgent |
+| [D1-scaffold-trae.md](D1-scaffold-trae.md) | D1 | ✅ | 用法说明 + 通用六段框架 + 翻车补救话术 |
 | [D2.prompt.txt](D2.prompt.txt) | D2 检索模块 | ✅ 已执行 | 9 个测试全绿，正/负样本各 8 条 100% |
 | [D3.prompt.txt](D3.prompt.txt) | D3 岗位风险分级 | ✅ 已执行 | 28 测试全绿（9 + 19），确定性内核 |
 | [D4.prompt.txt](D4.prompt.txt) | D4 路由 + 槽位抽取 + 输出安全层 | ✅ 已执行 | 71 测试全绿（修了 Mockito 替身问题） |
@@ -22,13 +22,13 @@
 
 ## 执行顺序（D2）
 
-**Codex 不是第一步。** 顺序反过来会浪费一次生成：
+**TraeAgent 不是第一步。** 顺序反过来会浪费一次生成：
 
 ```
 ① 人工：按 data/standards/README.md 录制 ≥15 条条款（1–2 小时）
-        └─ 这一步 Codex 做不了，它没有可信的国标原文
+        └─ 这一步 TraeAgent 做不了，它没有可信的国标原文
 ② 人工：起草 evals/qa.jsonl ≥10 条（含 4 条负样本）
-③ Codex：跑 D2.prompt.txt
+③ TraeAgent：跑 D2.prompt.txt
 ④ 人工：看报告里的命中率表，把没命中的 query 改成更贴近工人说法
 ⑤ 人工：把 _sample.md 换成真实语料后重跑测试
 ```
@@ -41,12 +41,12 @@
 
 ```powershell
 cd "D:\1\Documents\基于多 Agent 的尘肺病职业健康预防系统"
-codex exec "$(Get-Content prompts\D2.prompt.txt -Raw)"
+Get-Content prompts\D2.prompt.txt -Raw | Set-Clipboard   # 复制后粘进 TraeAgent 对话框
 ```
 
 ---
 
-## 怎么判断 Codex 这次干得好不好
+## 怎么判断 TraeAgent 这次干得好不好
 
 不看它说了什么，看这四件事：
 
@@ -61,5 +61,5 @@ codex exec "$(Get-Content prompts\D2.prompt.txt -Raw)"
 
 ## 通用六段框架
 
-背景 / 目标 / 契约 / 验收 / 禁令 / 报告 —— 详见 [D1-scaffold-codex.md §2](D1-scaffold-codex.md)。
-缺任何一段，Codex 都会自由发挥；D2 及以后每个阶段都套这个结构写。
+背景 / 目标 / 契约 / 验收 / 禁令 / 报告 —— 详见 [D1-scaffold-trae.md §2](D1-scaffold-trae.md)。
+缺任何一段，TraeAgent 都会自由发挥；D2 及以后每个阶段都套这个结构写。

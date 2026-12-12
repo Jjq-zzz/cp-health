@@ -1,0 +1,22 @@
+cp:
+  material:
+    defer: true
+spring:
+  main:
+    web-application-type: none
+  datasource:
+    url: jdbc:h2:mem:cp-agent;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+dubbo:
+  enabled: true
+  application:
+    name: cp-agent
+    qos-enable: false
+  protocol:
+    name: tri
+    port: ${CP_AGENT_PORT:20880}
+  config-center:
+    address: ${CP_DUBBO_CONFIG_CENTER:N/A}
+  registry:
+    address: ${CP_DUBBO_REGISTRY:N/A}

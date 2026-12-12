@@ -5,6 +5,7 @@ import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -33,6 +34,12 @@ public interface ArchiveMapper {
             VALUES(#{id},#{sessionId},#{score},#{total},#{passed},#{wrongIds},#{createdAt})
             """)
     int insertExam(Exam row);
+
+    @Select("SELECT MAX(id) FROM cp_exam_record WHERE session_id = #{sessionId}")
+    Long latestExam(String sessionId);
+
+    @Update("UPDATE cp_exam_record SET score=#{score}, total=#{total}, passed=#{passed}, wrong_ids=#{wrongIds} WHERE id=#{id} AND session_id=#{sessionId}")
+    int updateExam(Exam row);
 
     @Insert("""
             INSERT INTO cp_material_record(id,session_id,template_id,audience,tone,content,truncated,created_at)

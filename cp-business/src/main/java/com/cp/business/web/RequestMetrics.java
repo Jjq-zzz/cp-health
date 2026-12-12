@@ -52,6 +52,22 @@ public final class RequestMetrics extends OncePerRequestFilter {
         return trace == null ? UUID.randomUUID().toString() : trace;
     }
 
+    public static <T> T withUsage(java.util.function.Supplier<T> operation) {
+        var previous = ACTIVE.get();
+        ACTIVE.set(new Usage());
+        try {
+            return operation.get();
+        } finally {
+            if (previous == null) ACTIVE.remove();
+            else ACTIVE.set(previous);
+        }
+    }
+
+    public static void markDegraded() {
+        var usage = ACTIVE.get();
+        if (usage != null) usage.degraded = true;
+    }
+
     public static boolean degraded() {
         Usage usage = ACTIVE.get();
         return usage != null && usage.degraded;

@@ -1,0 +1,14 @@
+# 构建上下文里排除本地产物、密钥与与运行无关的交付物。
+.git
+**/target
+.env
+.env.*
+.screenshots
+.workbuddy
+deliverables
+docs
+evals
+prompts
+# 本地档案库是运行时数据，不进镜像
+data/*.db
+*.log

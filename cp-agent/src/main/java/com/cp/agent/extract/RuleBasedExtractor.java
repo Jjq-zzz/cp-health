@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 public final class RuleBasedExtractor implements SlotExtractor {
     private static final String NUMBER = "(?>\\d+(?:\\.\\d*\\d)?)";
     private static final String FOLLOWED_BY_ANOTHER_VALUE = "\\s*(?:[-~～至到]|\\.\\d|%|倍|及以上|及以下|以上|以下|左右)";
-    private static final String SEPARATOR = "\\s*(?:为|是|等于|测得|测的是|测了|约|[:=])?\\s*";
+    private static final String SEPARATOR = "\\s*(?:为|是|等于|测得|测的是|测了|实测|约|[:=])?\\s*";
     private static final Pattern YEARS = Pattern.compile("(?<![0-9.])(" + NUMBER
             + "|[零〇一二两三四五六七八九十百]{1,6})\\s*年(半)?(?!\\s*(?:[-~～至到]|前|后|度))");
     private static final Pattern SILICA_PERCENT = Pattern.compile(
@@ -27,7 +27,7 @@ public final class RuleBasedExtractor implements SlotExtractor {
     private static final Pattern SEATED_WORK = Pattern.compile("坐着.{0,6}(?:开|操作)(?:机器|设备)|(?:开|操作)(?:机器|设备).{0,6}坐着");
 
     private static final Pattern SILICA = Pattern.compile("矽尘|硅尘|掘进工|凿岩工|岩巷掘进");
-    private static final Pattern COAL = Pattern.compile("煤尘|采煤工|采煤|炮采|综采");
+    private static final Pattern COAL = Pattern.compile("煤尘|采煤工|采煤|挖煤|挖炭|炮采|综采");
     private static final Pattern OTHER = Pattern.compile("其他粉尘|其他无机粉尘");
 
     @Override

@@ -1,4 +1,8 @@
 spring:
+  sql:
+    init:
+      schema-locations: classpath:schema-mysql.sql
+      continue-on-error: false
   datasource:
     url: ${CP_MYSQL_URL}
     username: ${CP_MYSQL_USER}

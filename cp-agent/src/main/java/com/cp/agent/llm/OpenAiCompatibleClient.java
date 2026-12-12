@@ -95,7 +95,7 @@ public final class OpenAiCompatibleClient implements LlmClient {
         }
     }
 
-    private static URI endpoint(String baseUrl) {
+    static URI endpoint(String baseUrl) {
         if (baseUrl == null || baseUrl.isBlank()) {
             throw new IllegalStateException("模型地址未配置");
         }

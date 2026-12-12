@@ -99,8 +99,11 @@ class RiskGradingServiceTest {
         assertTrue(envelope.safetyFlags().contains("no_diagnosis"));
         assertEquals("UNDETERMINED".equals(expectedGrade), envelope.safetyFlags().contains("insufficient_input"));
         assertTrue(envelope.citations().size() >= 2 && envelope.citations().size() <= 4);
-        assertEquals(Set.of("grade", "gradeLabel", "wm", "wb", "wl", "g", "pcTwa", "examInterval", "dustType"),
-                envelope.facts().keySet());
+        // 未分级时 Wm/Wb/Wl/G 是哨兵值，信封不再携带这四项
+        var expectedFacts = "UNDETERMINED".equals(expectedGrade)
+                ? Set.of("grade", "gradeLabel", "pcTwa", "examInterval", "dustType")
+                : Set.of("grade", "gradeLabel", "wm", "wb", "wl", "g", "pcTwa", "examInterval", "dustType");
+        assertEquals(expectedFacts, envelope.facts().keySet());
         assertTrue(envelope.actions().stream().anyMatch(action -> "open_selfcheck".equals(action.type())));
         assertTrue(envelope.answer().contains("职业病诊断机构"));
         assertTrue(envelope.answer().chars().filter(character -> character == '。').count() <= 5);

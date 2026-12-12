@@ -1,0 +1,34 @@
+spring:
+  kafka:
+    bootstrap-servers: ${CP_KAFKA_BOOTSTRAP:127.0.0.1:19092}
+    consumer:
+      group-id: cp-material-worker
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    producer:
+      acks: all
+      properties:
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+        max.block.ms: 5000
+  data:
+    mongodb:
+      uri: ${CP_MONGODB_URI:mongodb://127.0.0.1:27017/cp_health?serverSelectionTimeoutMS=2000}
+    redis:
+      url: ${CP_REDIS_URL:redis://127.0.0.1:6379}
+      connect-timeout: 2s
+      timeout: 2s
+server:
+  port: ${CP_BUSINESS_PORT:8081}
+cp:
+  agent:
+    rpc-url: ${CP_AGENT_RPC_URL:tri://127.0.0.1:20880}
+dubbo:
+  enabled: true
+  application:
+    name: cp-business
+    qos-enable: false
+  config-center:
+    address: ${CP_DUBBO_CONFIG_CENTER:N/A}
+  registry:
+    address: ${CP_DUBBO_REGISTRY:N/A}

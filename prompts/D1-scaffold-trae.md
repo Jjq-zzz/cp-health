@@ -1,18 +1,18 @@
-# 交给 Codex 的提示词（D1 脚手架）
+# 交给 TraeAgent 的提示词（D1 脚手架）
 
 > 配套文档：[开发框架与里程碑.md](../开发框架与里程碑.md)
-> 用法：复制 §3 的提示词块，粘进 Codex（CLI 用 `codex exec "$(cat prompts/D1-scaffold-codex.md)"` 或直接交互式粘贴）。
+> 用法：复制 §3 的提示词块，直接粘贴到 TraeAgent 对话框（本机无对应 CLI 命令，不走命令行调用）。
 
 ---
 
 ## 1. 三条使用原则
 
-**① 一次只让 Codex 干一个可验收的阶段。**
+**① 一次只让 TraeAgent 干一个可验收的阶段。**
 "帮我做一个多 Agent 尘肺病系统" → 它必然给你一堆跑不起来的幻觉代码。
 "D1 只做骨架 + 契约 + compose，`mvn package` 必须绿" → 它有明确的停止条件。
 
 **② 验收命令必须写进提示词。**
-Codex 最大的问题是"写完就当完成"。你要把 `mvn -q -DskipTests package`、`docker compose config` 这类**可执行的判定**写进去，它才会自己迭代到绿。
+TraeAgent 最大的问题是"写完就当完成"。你要把 `mvn -q -DskipTests package`、`docker compose config` 这类**可执行的判定**写进去，它才会自己迭代到绿。
 
 **③ 禁令要具体到词，不要写"注意安全"。**
 写"禁止出现任何形式的诊断接口，禁止生成 `dx`/`diagnosis`/`确诊` 字段"才有效。
@@ -30,11 +30,11 @@ Codex 最大的问题是"写完就当完成"。你要把 `mvn -q -DskipTests pac
 【报告】   结束时要输出什么（改了哪些文件、验收结果、遗留问题）
 ```
 
-缺任何一段，Codex 都会自由发挥。**§3 就是按这六段写的。**
+缺任何一段，TraeAgent 都会自由发挥。**§3 就是按这六段写的。**
 
 ---
 
-## 3. D1 提示词（复制以下整块给 Codex）
+## 3. D1 提示词（复制以下整块给 TraeAgent）
 
 ```text
 你是资深 Java 后端工程师。请在我指定的目录中搭建一个项目的 D1 脚手架。
@@ -178,11 +178,11 @@ D2 只做 **RAG 检索跑通**，不接 Agent。骨架同 §2 六段，关键差
 - **契约**：`record ClauseChunk(String std, String clause, String section, String text)`；`record Hit(ClauseChunk chunk, double score)`；`Retriever.search(String q, int topK) -> List<Hit>`。
 - **验收**：20 条用例命中率 ≥ 15/20；检索为空时返回空列表而不是抛异常。
 - **禁令**：不许上向量库、不许调云端 embedding（那是 D4 的事）；不许把标准原文写进代码，必须从 `data/standards/` 读文件。
-- **前置**：你先手工准备好 `data/standards/*.md` 并核过条款号——**这一步 Codex 替代不了，它没有可信的国标原文。**
+- **前置**：你先手工准备好 `data/standards/*.md` 并核过条款号——**这一步 TraeAgent 替代不了，它没有可信的国标原文。**
 
 ---
 
-## 5. Codex 常见翻车 & 补救话术
+## 5. TraeAgent 常见翻车 & 补救话术
 
 | 翻车表现 | 说明 | 追问话术 |
 |---|---|---|
@@ -205,4 +205,4 @@ D2 只做 **RAG 检索跑通**，不接 Agent。骨架同 §2 六段，关键差
 - 中文路径 bind mount → 换个电脑演示就起不来
 - 让模型填了限值 → 答辩被专家问倒
 
-**D1 花的这半天，是给 D2–D14 省下来的。** Codex 很快，但它不会替你想清楚"什么不该做"——那部分是提示词的工作，也是你的工作。
+**D1 花的这半天，是给 D2–D14 省下来的。** TraeAgent 很快，但它不会替你想清楚"什么不该做"——那部分是提示词的工作，也是你的工作。

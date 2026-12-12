@@ -4,7 +4,7 @@ import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.concurrent.ConcurrentHashMap;
 
-public final class SessionRateLimiter {
+public final class SessionRateLimiter implements ChatRateLimiter {
     private final ConcurrentHashMap<String, ArrayDeque<Long>> requests = new ConcurrentHashMap<>();
     private final Clock clock;
 

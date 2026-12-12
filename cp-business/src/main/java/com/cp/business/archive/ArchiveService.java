@@ -1,12 +1,14 @@
 package com.cp.business.archive;
 
 import com.cp.agent.selfcheck.SelfCheckAgent;
+import com.cp.business.material.MaterialJobs;
 import com.cp.business.session.Session;
 import com.cp.common.constant.Disclaimer;
 import com.cp.common.envelope.AgentEnvelope;
 import com.cp.common.enums.Intent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,10 +17,13 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 @Service
 public class ArchiveService implements ArchiveSink {
@@ -34,11 +39,14 @@ public class ArchiveService implements ArchiveSink {
     private final ArchiveMapper mapper;
     private final SelfCheckAgent selfcheck;
     private final ObjectMapper json;
+    private final ObjectProvider<MaterialJobs> materialJobs;
 
-    public ArchiveService(ArchiveMapper mapper, SelfCheckAgent selfcheck, ObjectMapper json) {
+    public ArchiveService(ArchiveMapper mapper, SelfCheckAgent selfcheck, ObjectMapper json,
+                          ObjectProvider<MaterialJobs> materialJobs) {
         this.mapper = mapper;
         this.selfcheck = selfcheck;
         this.json = json;
+        this.materialJobs = materialJobs;
     }
 
     @Override
@@ -82,9 +90,17 @@ public class ArchiveService implements ArchiveSink {
                         || current.trainingProgress() == null || current.trainingProgress().equals(previous.trainingProgress())) return;
                 String wrong = facts.getOrDefault("wrongIds", "");
                 if (!wrong.matches("(?:[a-zA-Z0-9_-]+(?:,[a-zA-Z0-9_-]+)*)?") || wrong.length() > 255) wrong = "";
-                mapper.insertExam(new ArchiveMapper.Exam(event(session, "exam", time), session,
-                        Integer.parseInt(facts.get("score")), Integer.parseInt(facts.get("total")),
-                        Boolean.parseBoolean(facts.get("passed")), wrong, time));
+                int score = Integer.parseInt(facts.get("score"));
+                int total = Integer.parseInt(facts.get("total"));
+                boolean passed = Boolean.parseBoolean(facts.get("passed"));
+                var progress = previous.trainingProgress();
+                Long attempt = progress != null && progress.completedAt() == null && !progress.answers().isEmpty()
+                        ? mapper.latestExam(session) : null;
+                if (attempt == null || mapper.updateExam(
+                        new ArchiveMapper.Exam(attempt, session, score, total, passed, wrong, time)) == 0) {
+                    mapper.insertExam(new ArchiveMapper.Exam(event(session, "exam", time), session,
+                            score, total, passed, wrong, time));
+                }
             }
             case MATERIAL -> {
                 String template = allowed(facts.get("templateId"), TEMPLATES.keySet());
@@ -122,11 +138,17 @@ public class ArchiveService implements ArchiveSink {
     public Timeline timeline(String session) {
         Map<String, Integer> summary = new LinkedHashMap<>();
         List.of("risk", "selfcheck", "exam", "material").forEach(kind -> summary.put(kind, 0));
-        var items = mapper.timeline(session).stream().map(row -> {
-            summary.computeIfPresent(row.kind(), (kind, count) -> count + 1);
-            return item(row);
-        }).toList();
-        return new Timeline(session, summary, items);
+        var items = new ArrayList<>(mapper.timeline(session).stream().map(ArchiveService::item).toList());
+        var jobs = materialJobs.getIfAvailable();
+        if (jobs != null) {
+            for (var material : jobs.completed(session)) {
+                items.add(new Item("material", "宣教物料", TEMPLATES.getOrDefault(material.template(), "物料")
+                        + " / " + material.audience(), material.createdAt(), null));
+            }
+            items.sort(Comparator.comparing(Item::createdAt).reversed());
+        }
+        items.forEach(entry -> summary.computeIfPresent(entry.type(), (kind, count) -> count + 1));
+        return new Timeline(session, summary, List.copyOf(items));
     }
 
     private static Item item(ArchiveMapper.Row row) {
@@ -139,7 +161,15 @@ public class ArchiveService implements ArchiveSink {
                         + ("UNKNOWN".equals(row.grade()) ? "未判定" : row.grade() + "级")
                         + (row.examInterval() == null ? "" : " / 在岗检查参考周期 " + row.examInterval());
             }
-            case "selfcheck" -> { title = "症状自查"; detail = row.adviceLevel(); }
+            case "selfcheck" -> {
+                title = "症状自查";
+                detail = switch (row.adviceLevel() == null ? "" : row.adviceLevel()) {
+                    case "URGENT" -> "请尽快就医";
+                    case "CONSULT" -> "建议咨询专业机构";
+                    case "INFO" -> "查看职业健康防护指引";
+                    default -> "查看自查建议";
+                };
+            }
             case "exam" -> {
                 title = "培训考核";
                 detail = "得分 " + row.score() + (Boolean.TRUE.equals(row.passed()) ? " / 已通过" : "");
@@ -147,7 +177,20 @@ public class ArchiveService implements ArchiveSink {
             case "material" -> { title = "宣教物料"; detail = TEMPLATES.get(row.templateId()) + " / " + row.audience(); }
             default -> throw new IllegalStateException("档案类型无效");
         }
-        return new Item(row.kind(), title, detail, row.createdAt().toInstant(ZoneOffset.UTC));
+        Instant nextExamAt = "risk".equals(row.kind()) ? nextExamAt(row.createdAt(), row.examInterval()) : null;
+        return new Item(row.kind(), title, detail, row.createdAt().toInstant(ZoneOffset.UTC), nextExamAt);
+    }
+
+    /**
+     * 按在岗检查参考周期推算下次检查日期。周期可能是区间（如「2～3年」），取较早的一年。
+     */
+    private static Instant nextExamAt(LocalDateTime createdAt, String interval) {
+        if (createdAt == null || interval == null) return null;
+        var matcher = Pattern.compile("\\d").matcher(interval);
+        if (!matcher.find()) return null;
+        int years = Integer.parseInt(matcher.group());
+        if (years < 1 || years > 10) return null;
+        return createdAt.plusYears(years).toInstant(ZoneOffset.UTC);
     }
 
     public String export(String session) {
@@ -155,17 +198,30 @@ public class ArchiveService implements ArchiveSink {
                 + "\n\n本档案由系统生成，不是官方职业健康监护档案。\n\n" + Disclaimer.of() + "\n\n## 时间线\n\n");
         var items = timeline(session).items();
         if (items.isEmpty()) text.append("暂无记录。\n");
-        for (var item : items) text.append("- ").append(item.createdAt()).append("　")
-                .append(item.title()).append("　").append(item.detail()).append('\n');
+        Instant nearestExam = null;
+        for (var item : items) {
+            text.append("- ").append(item.createdAt()).append("　")
+                    .append(item.title()).append("　").append(item.detail());
+            if (item.nextExamAt() != null) {
+                text.append("　下次检查 ").append(item.nextExamAt().atZone(ZoneOffset.UTC).toLocalDate());
+                if (nearestExam == null || item.nextExamAt().isBefore(nearestExam)) nearestExam = item.nextExamAt();
+            }
+            text.append('\n');
+        }
+        if (nearestExam != null) {
+            text.append("\n下次在岗职业健康检查：").append(nearestExam.atZone(ZoneOffset.UTC).toLocalDate()).append('\n');
+        }
         return text.append("\n## 标准依据\n\n- GBZ/T 229.1-2025《职业病危害作业分级标准 第1部分：生产性粉尘》\n")
                 .append("- GBZ 188-2025《职业健康监护技术规范》\n- 《中华人民共和国职业病防治法》\n").toString();
     }
 
     @Transactional
     public int delete(String session) {
-        return mapper.deleteSession(session);
+        var jobs = materialJobs.getIfAvailable();
+        int removed = jobs == null ? 0 : jobs.delete(session);
+        return mapper.deleteSession(session) + removed;
     }
 
     public record Timeline(String sessionId, Map<String, Integer> summary, List<Item> items) {}
-    public record Item(String type, String title, String detail, Instant createdAt) {}
+    public record Item(String type, String title, String detail, Instant createdAt, Instant nextExamAt) {}
 }

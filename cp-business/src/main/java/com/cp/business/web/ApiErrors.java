@@ -21,6 +21,12 @@ public final class ApiErrors {
         return handle(new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "请求体必须是有效的 JSON。"));
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorBody> uploadTooLarge() {
+        return handle(new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE",
+                "上传内容过大，请压缩后再试。"));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorBody> unexpected(Exception exception) {
         // 只打类型会让线上问题变成黑盒：类型=UncategorizedSQLException 看不出是哪条 SQL、

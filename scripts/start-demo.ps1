@@ -1,4 +1,4 @@
-﻿param(
+param(
     [ValidateRange(1,65535)][int]$Port = 8080,
     [ValidateSet('demo','test','mysql')][string]$Profile = 'demo',
     [switch]$ResetArchive
@@ -20,7 +20,7 @@ try {
     try {
         Write-Host "正在离线打包（profile=$Profile）…"
         $maven = Get-Command mvn -CommandType Application | Select-Object -First 1
-        & $maven.Source -o -q -DskipTests package
+        & $maven.Source -o -q -DskipTests package '-Dcp.business.build-name=cp-business-demo'
         if ($LASTEXITCODE -ne 0) { throw "Maven 打包失败，退出码 $LASTEXITCODE。" }
     } finally { Pop-Location }
 
@@ -43,7 +43,7 @@ try {
         } else { Write-Host '默认 H2 档案库尚未创建。' }
     }
 
-    $jar = Join-Path $root 'cp-business/target/cp-business-0.1.0-SNAPSHOT.jar'
+    $jar = Join-Path $root 'cp-business/target/cp-business-demo.jar'
     if (-not [IO.File]::Exists($jar)) { throw '找不到 cp-business 可执行 JAR，请检查打包输出和项目版本。' }
     $logDir = Join-Path ([IO.Path]::GetTempPath()) ('cp-demo-' + [Guid]::NewGuid().ToString('N'))
     [void][IO.Directory]::CreateDirectory($logDir)

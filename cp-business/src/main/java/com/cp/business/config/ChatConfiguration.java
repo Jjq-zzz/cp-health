@@ -1,6 +1,8 @@
 package com.cp.business.config;
 
 import com.cp.agent.ChatOrchestrator;
+import com.cp.agent.compliance.CompliancePhotoService;
+import com.cp.agent.compliance.DustComplianceAgent;
 import com.cp.agent.edu.EduAgent;
 import com.cp.agent.material.MaterialAgent;
 import com.cp.agent.training.TrainingAgent;
@@ -8,10 +10,13 @@ import com.cp.agent.selfcheck.SelfCheckAgent;
 import com.cp.agent.extract.LlmSlotExtractor;
 import com.cp.agent.extract.RuleBasedExtractor;
 import com.cp.agent.extract.SlotExtractor;
+import com.cp.agent.group.GroupReportAgent;
 import com.cp.agent.llm.LlmClient;
 import com.cp.agent.llm.LlmException;
 import com.cp.agent.llm.LlmSettings;
+import com.cp.agent.llm.SpringAiLlmClient;
 import com.cp.agent.llm.OpenAiCompatibleClient;
+import com.cp.agent.llm.OpenAiCompatibleVisionReader;
 import com.cp.agent.risk.RiskAgent;
 import com.cp.agent.risk.RiskGradingService;
 import com.cp.agent.risk.RiskParameters;
@@ -26,6 +31,7 @@ import com.cp.knowledge.ClauseChunk;
 import com.cp.knowledge.IntakeGate;
 import com.cp.knowledge.SafeRetriever;
 import com.cp.knowledge.StandardsLoader;
+import com.cp.knowledge.VectorReranker;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -50,11 +56,16 @@ public class ChatConfiguration {
     }
 
     @Bean
-    LlmClient llmClient(LlmSettings settings) {
+    LlmClient llmClient(LlmSettings settings, @Value("${cp.llm.adapter:spring-ai}") String adapter) {
         if (!configured(settings)) {
             return (prompt, message) -> { throw new LlmException("模型未配置"); };
         }
-        return RequestMetrics.observe(OpenAiCompatibleClient.observingUsage(settings, RequestMetrics::recordTokens));
+        LlmClient client = switch (adapter) {
+            case "spring-ai" -> new SpringAiLlmClient(settings, RequestMetrics::recordTokens);
+            case "compatible" -> OpenAiCompatibleClient.observingUsage(settings, RequestMetrics::recordTokens);
+            default -> throw new IllegalArgumentException("未知模型适配器：" + adapter);
+        };
+        return RequestMetrics.observe(client);
     }
 
     @Bean
@@ -83,8 +94,9 @@ public class ChatConfiguration {
     }
 
     @Bean
-    SafeRetriever safeRetriever(Bm25Retriever retriever, IntakeGate intake) {
-        return new SafeRetriever(retriever, intake);
+    SafeRetriever safeRetriever(Bm25Retriever retriever, IntakeGate intake, KnowledgeCorpus corpus,
+                                @Value("${cp.knowledge.vector-rerank:false}") boolean vectorRerank) {
+        return new SafeRetriever(vectorRerank ? new VectorReranker(retriever, corpus.chunks()) : retriever, intake);
     }
 
     @Bean
@@ -135,23 +147,45 @@ public class ChatConfiguration {
 
     @Bean
     MaterialAgent materialAgent(SafeRetriever retriever, LlmSettings settings, LlmClient client,
-                                @Value("${cp.material.path:data/material-templates.json}") String path) throws IOException {
-        return new MaterialAgent(DataPaths.resolveFile(path), retriever, configured(settings) ? client : null);
+                                @Value("${cp.material.path:data/material-templates.json}") String path,
+                                @Value("${cp.material.defer:false}") boolean defer) throws IOException {
+        return new MaterialAgent(DataPaths.resolveFile(path), retriever, configured(settings) ? client : null, defer);
+    }
+
+    @Bean
+    GroupReportAgent groupReportAgent() {
+        return new GroupReportAgent();
+    }
+
+    @Bean
+    DustComplianceAgent dustComplianceAgent(KnowledgeCorpus corpus) {
+        return new DustComplianceAgent(corpus.chunks());
+    }
+
+    @Bean
+    CompliancePhotoService compliancePhotoService(DustComplianceAgent compliance, SafetyGuard safety,
+                                                  LlmSettings settings) {
+        return new CompliancePhotoService(compliance,
+                configured(settings) ? new OpenAiCompatibleVisionReader(settings) : null, safety);
     }
 
     @Bean
     ChatOrchestrator chatOrchestrator(RiskAgent riskAgent, Router router, SlotExtractor extractor, IntakeGate intake,
                                       SafetyGuard safety, EduAgent edu, SelfCheckAgent selfcheck,
-                                      TrainingAgent training, MaterialAgent material) {
-        return new ChatOrchestrator(riskAgent, router, extractor, intake, safety, edu, selfcheck, training, material);
+                                      TrainingAgent training, MaterialAgent material, GroupReportAgent group,
+                                      DustComplianceAgent compliance) {
+        return new ChatOrchestrator(riskAgent, router, extractor, intake, safety, edu, selfcheck, training, material,
+                group, compliance);
     }
 
     @Bean
+    @org.springframework.context.annotation.Profile("!distributed")
     SessionStore sessionStore() {
         return new InMemorySessionStore(Clock.systemUTC());
     }
 
     @Bean
+    @org.springframework.context.annotation.Profile("!distributed")
     SessionRateLimiter sessionRateLimiter() {
         return new SessionRateLimiter(Clock.systemUTC());
     }

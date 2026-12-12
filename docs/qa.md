@@ -1,6 +1,6 @@
 # 答辩问答
 
-### 1. 这和直接用 ChatGPT 问有什么区别？
+### 1. 这和直接在通用大模型里问有什么区别？
 
 - **结论**　这套工具把岗位分级、条款检索、自查和学习记录拆成可核验的流程，岗位等级由 Java 计算。
 - **证据**　[风险分级代码](../cp-agent/src/main/java/com/cp/agent/risk/RiskGradingService.java)和[档案服务](../cp-business/src/main/java/com/cp/business/archive/ArchiveService.java)。

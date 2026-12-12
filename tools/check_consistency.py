@@ -10,7 +10,7 @@ from pptx import Presentation
 from build_pptx import DELIVERY, OUTLINE, ROOT
 
 
-DEFAULT_TESTS = 183
+DEFAULT_TESTS = 215
 
 
 def slide_text(path):

@@ -1,0 +1,410 @@
+{
+  "student-1280": {
+    ".site-header": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgb(255, 255, 255)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "0px"
+    },
+    ".site-header .brand-name": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "700",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "0.18px",
+      "lineHeight": "29.7px",
+      "borderRadius": "0px"
+    },
+    "#worker-title": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "52px",
+      "fontWeight": "600",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "0.52px",
+      "lineHeight": "61.36px",
+      "borderRadius": "0px"
+    },
+    ".lead": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(91, 91, 96)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "0px"
+    },
+    "#answer": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "0px"
+    },
+    ".answer-lead": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "19.8px",
+      "fontWeight": "600",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "32.67px",
+      "borderRadius": "0px"
+    },
+    ".citation": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgb(255, 255, 255)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "16px"
+    },
+    ".citation-summary": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "14px",
+      "fontWeight": "400",
+      "color": "rgb(91, 91, 96)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "23.1px",
+      "borderRadius": "0px"
+    },
+    "button.primary": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "600",
+      "color": "rgb(102, 102, 107)",
+      "backgroundColor": "rgb(235, 235, 239)",
+      "letterSpacing": "normal",
+      "lineHeight": "24.3px",
+      "borderRadius": "999px"
+    },
+    "#message": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgb(255, 255, 255)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "12px"
+    }
+  },
+  "student-420": {
+    ".site-header": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgb(255, 255, 255)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "0px"
+    },
+    ".site-header .brand-name": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "15.84px",
+      "fontWeight": "700",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "0.1584px",
+      "lineHeight": "26.136px",
+      "borderRadius": "0px"
+    },
+    "#worker-title": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "36px",
+      "fontWeight": "600",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "0.36px",
+      "lineHeight": "42.48px",
+      "borderRadius": "0px"
+    },
+    ".lead": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(91, 91, 96)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "0px"
+    },
+    "#answer": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "0px"
+    },
+    ".answer-lead": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "19.8px",
+      "fontWeight": "600",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "32.67px",
+      "borderRadius": "0px"
+    },
+    ".citation": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgb(255, 255, 255)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "16px"
+    },
+    ".citation-summary": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "14px",
+      "fontWeight": "400",
+      "color": "rgb(91, 91, 96)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "23.1px",
+      "borderRadius": "0px"
+    },
+    "button.primary": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "600",
+      "color": "rgb(102, 102, 107)",
+      "backgroundColor": "rgb(235, 235, 239)",
+      "letterSpacing": "normal",
+      "lineHeight": "24.3px",
+      "borderRadius": "999px"
+    },
+    "#message": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgb(255, 255, 255)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "12px"
+    }
+  },
+  "worker-1280": {
+    ".site-header": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgb(255, 255, 255)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "0px"
+    },
+    ".site-header .brand-name": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "700",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "0.18px",
+      "lineHeight": "29.7px",
+      "borderRadius": "0px"
+    },
+    "#worker-title": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "52px",
+      "fontWeight": "600",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "0.52px",
+      "lineHeight": "61.36px",
+      "borderRadius": "0px"
+    },
+    ".lead": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(91, 91, 96)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "0px"
+    },
+    "#answer": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "0px"
+    },
+    ".answer-lead": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "19.8px",
+      "fontWeight": "600",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "32.67px",
+      "borderRadius": "0px"
+    },
+    ".citation": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgb(255, 255, 255)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "16px"
+    },
+    ".citation-summary": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "14px",
+      "fontWeight": "400",
+      "color": "rgb(91, 91, 96)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "23.1px",
+      "borderRadius": "0px"
+    },
+    "button.primary": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "600",
+      "color": "rgb(102, 102, 107)",
+      "backgroundColor": "rgb(235, 235, 239)",
+      "letterSpacing": "normal",
+      "lineHeight": "24.3px",
+      "borderRadius": "999px"
+    },
+    "#message": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgb(255, 255, 255)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "12px"
+    }
+  },
+  "worker-420": {
+    ".site-header": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgb(255, 255, 255)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "0px"
+    },
+    ".site-header .brand-name": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "15.84px",
+      "fontWeight": "700",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "0.1584px",
+      "lineHeight": "26.136px",
+      "borderRadius": "0px"
+    },
+    "#worker-title": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "36px",
+      "fontWeight": "600",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "0.36px",
+      "lineHeight": "42.48px",
+      "borderRadius": "0px"
+    },
+    ".lead": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(91, 91, 96)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "0px"
+    },
+    "#answer": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "0px"
+    },
+    ".answer-lead": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "19.8px",
+      "fontWeight": "600",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "32.67px",
+      "borderRadius": "0px"
+    },
+    ".citation": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgb(255, 255, 255)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "16px"
+    },
+    ".citation-summary": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "14px",
+      "fontWeight": "400",
+      "color": "rgb(91, 91, 96)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "letterSpacing": "normal",
+      "lineHeight": "23.1px",
+      "borderRadius": "0px"
+    },
+    "button.primary": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "600",
+      "color": "rgb(102, 102, 107)",
+      "backgroundColor": "rgb(235, 235, 239)",
+      "letterSpacing": "normal",
+      "lineHeight": "24.3px",
+      "borderRadius": "999px"
+    },
+    "#message": {
+      "fontFamily": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "color": "rgb(29, 29, 31)",
+      "backgroundColor": "rgb(255, 255, 255)",
+      "letterSpacing": "normal",
+      "lineHeight": "29.7px",
+      "borderRadius": "12px"
+    }
+  }
+}

@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="description" content="尘肺病职业健康预防助手，面向一线工人与职业卫生学习者的职业健康宣教问答。">
+    <link rel="icon" href="data:,">
+    <title>尘肺病职业健康预防助手</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+</head>
+<body data-role="worker">
+    <a class="skip-link" href="#main">跳到主要内容</a>
+
+    <header class="site-header">
+        <div class="shell header-inner">
+            <div class="brand">
+                <svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+                    <path d="M8 18a12 12 0 0 1 24 0v5H8zM6 24h28M20 7v9" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M13 29h14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+                </svg>
+                <span class="brand-name">尘肺病职业健康预防助手</span>
+            </div>
+            <div class="switch" role="group" aria-label="使用模式">
+                <button type="button" data-role-choice="worker" aria-pressed="true">工人</button>
+                <button type="button" data-role-choice="student" aria-pressed="false">学生</button>
+            </div>
+        </div>
+    </header>
+
+    <main id="main" class="work-area" tabindex="-1">
+        <section id="worker" class="hero" aria-labelledby="worker-title">
+            <svg class="hero-art" viewBox="0 0 320 320" fill="none" aria-hidden="true">
+                <path d="M34 214a132 132 0 0 0 252 0" stroke="#d5ebe6" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M52 208a114 114 0 0 0 216 0" stroke="#c3e3db" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2 9"/>
+                <g fill="#2e8b7d">
+                    <circle cx="94" cy="176" r="4.2" opacity=".38"/>
+                    <circle cx="118" cy="196" r="3.1" opacity=".30"/>
+                    <circle cx="142" cy="170" r="2.4" opacity=".26"/>
+                    <circle cx="160" cy="199" r="4.6" opacity=".34"/>
+                    <circle cx="184" cy="181" r="3.4" opacity=".28"/>
+                    <circle cx="206" cy="166" r="2.2" opacity=".24"/>
+                    <circle cx="224" cy="192" r="3.8" opacity=".30"/>
+                    <circle cx="128" cy="221" r="5.2" opacity=".22"/>
+                    <circle cx="176" cy="226" r="4" opacity=".20"/>
+                    <circle cx="208" cy="216" r="2.8" opacity=".18"/>
+                    <circle cx="150" cy="146" r="2" opacity=".22"/>
+                    <circle cx="232" cy="152" r="2.6" opacity=".16"/>
+                </g>
+                <g fill="#ffcd65">
+                    <circle cx="112" cy="158" r="3.6" opacity=".55"/>
+                    <circle cx="196" cy="205" r="2.8" opacity=".45"/>
+                </g>
+                <circle cx="160" cy="134" r="46" stroke="#eef6f4" stroke-width="1.5"/>
+            </svg>
+            <div class="shell hero-inner">
+                <button type="button" id="hero-toggle" class="hero-toggle" aria-controls="hero-body" aria-expanded="true" hidden>展开说明</button>
+                <div class="hero-copy" id="hero-body">
+                    <span class="eyebrow">职业健康宣教</span>
+                    <h1 id="worker-title">先说说你的工作</h1>
+                    <p class="lead">描述岗位和粉尘情况，或开始一次症状自查。</p>
+                    <div class="examples" aria-label="常用问题">
+                        <button type="button" data-message="我是掘进工，干了五年">我是掘进工，干了五年</button>
+                        <button type="button" data-message="我想做个症状自查">我想做个症状自查</button>
+                        <button type="button" data-message="我在井下掘进，现场扬尘很大，没戴防尘口罩">现场防护帮我看下</button>
+                        <button type="button" data-message="我们班组有60人，想做个群体职业健康风险评估">群体风险评估</button>
+                        <button type="button" data-message="什么是二级预防">什么是二级预防</button>
+                    </div>
+                </div>
+                <div class="assurance">
+                    <span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3h7l4 4v14H7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v4h4" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 13h5M10 16.5h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>回答附法规条款引用</span>
+                    <span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" stroke="currentColor" stroke-width="1.7"/></svg>记录仅本人可见，可导出可删除</span>
+                    <span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4H4z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M15.5 9.5a4 4 0 0 1 0 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>内容仅用于职业健康宣教</span>
+                </div>
+            </div>
+        </section>
+
+        <div class="shell workspace">
+            <section id="student" class="student-nav" aria-labelledby="student-title" hidden>
+                <h1 id="student-title">职业卫生学习</h1>
+                <nav aria-label="学习功能">
+                    <button type="button" data-tab="search" aria-current="true">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="1.7"/><path d="M20 20l-4.5-4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                        <span>条款检索</span>
+                    </button>
+                    <button type="button" data-tab="levels">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l8 3.5v5.2c0 4.4-3.2 7.6-8 9-4.8-1.4-8-4.6-8-9V6.5z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                        <span>三级预防</span>
+                    </button>
+                    <button type="button" data-tab="material">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3h7l4 4v14H7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v4h4M10 12h6M10 16h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                        <span>生成物料</span>
+                    </button>
+                    <button type="button" data-tab="training">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 4h6v3H9zM7 6H5v15h14V6h-2" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 13l2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <span>考题库</span>
+                    </button>
+                    <button type="button" data-tab="archive">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h5l2 2h9v11H4z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 14h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                        <span>职业健康档案</span>
+                    </button>
+                </nav>
+            </section>
+
+            <div class="content">
+                <section id="student-topic" aria-labelledby="topic-title" hidden>
+                    <div class="topic-heading">
+                        <h2 id="topic-title">条款检索</h2>
+                    </div>
+                    <p id="topic-desc" class="topic-desc"></p>
+                    <div id="topic-examples" class="examples"></div>
+                    <div id="student-board" class="student-board" hidden></div>
+                    <p id="coming-soon" class="placeholder" hidden>该能力建设中</p>
+                </section>
+
+                <section id="archive" class="panel" aria-labelledby="archive-title" hidden>
+                    <div class="response-heading">
+                        <h2 id="archive-title" tabindex="-1">我的档案</h2>
+                        <button type="button" id="archive-back" class="text-button">返回咨询</button>
+                    </div>
+                    <p class="archive-print-note">本档案用于职业健康宣教参考，不作为医疗依据，也不作为官方职业健康监护档案。</p>
+                    <p id="archive-due" class="archive-due" hidden></p>
+                    <dl id="archive-summary" class="archive-summary"></dl>
+                    <div id="archive-empty" class="empty-state" aria-hidden="true" hidden></div>
+                    <p id="archive-status" class="status" role="status"></p>
+                    <ol id="archive-items" class="archive-items"></ol>
+                    <div class="choice-row">
+                        <button type="button" id="archive-export" class="primary" disabled>导出 Markdown</button>
+                        <button type="button" id="archive-print" class="secondary" disabled>打印或保存 PDF</button>
+                        <button type="button" id="archive-delete" class="secondary" disabled>删除全部</button>
+                    </div>
+                    <div id="archive-confirm" class="modal" role="dialog" aria-modal="true"
+                        aria-labelledby="archive-confirm-title" aria-describedby="archive-confirm-text" hidden>
+                        <div class="modal-card">
+                            <svg class="modal-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 9.5v4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="16.6" r=".5" fill="currentColor"/></svg>
+                            <h3 id="archive-confirm-title">删除全部档案</h3>
+                            <p id="archive-confirm-text">删除此会话的全部档案记录？删除后无法恢复。</p>
+                            <div class="modal-actions">
+                                <button type="button" id="archive-cancel" class="secondary">取消</button>
+                                <button type="button" id="archive-remove" class="danger-button">确认删除</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <div id="thread" class="thread">
+                    <div id="thread-history" class="thread-history"></div>
+
+                    <section id="questionnaire" class="panel" aria-labelledby="question-text" hidden>
+                        <div id="progress" role="status"></div>
+                        <div class="progress-bar" aria-hidden="true"><span id="progress-fill"></span></div>
+                        <h2 id="question-text" tabindex="-1"></h2>
+                        <div class="choice-row">
+                            <button type="button" class="primary" data-answer="yes">是</button>
+                            <button type="button" class="secondary" data-answer="no">否</button>
+                        </div>
+                    </section>
+
+                    <section id="response" class="panel" aria-labelledby="response-title" hidden>
+                        <div id="urgent" class="urgent" hidden><span aria-hidden="true">⚠</span> <strong>请尽快就医</strong></div>
+                        <div class="response-heading">
+                            <h2 id="response-title" tabindex="-1">回答</h2>
+                            <span id="level" hidden></span>
+                        </div>
+                        <div id="pipeline" class="pipeline" hidden>
+                            <button type="button" id="pipeline-toggle" class="pipeline-toggle" aria-expanded="false" aria-controls="pipeline-steps">
+                                <span id="pipeline-summary" class="pipeline-summary"></span>
+                                <svg class="pipeline-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5l6 6 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </button>
+                            <div id="pipeline-steps" class="pipeline-steps" role="list" hidden>
+                                <div class="step" id="step-intent" role="listitem">
+                                    <span class="step-name">意图识别</span><span class="step-value">—</span>
+                                </div>
+                                <div class="step" id="step-agent" role="listitem">
+                                    <span class="step-name">专家 Agent</span><span class="step-value">—</span>
+                                </div>
+                                <div class="step" id="step-safety" role="listitem">
+                                    <span class="step-name">安全校验</span><span class="step-value">—</span>
+                                </div>
+                                <div class="step" id="step-citation" role="listitem">
+                                    <span class="step-name">条款引用</span><span class="step-value">—</span>
+                                </div>
+                            </div>
+                        </div>
+                        <p id="question-echo" class="question-echo" hidden></p>
+                        <!-- 回答正文按段落分块渲染，容器用 div；aria-live 只放在这里，不新增其他 live region -->
+                        <div id="answer" tabindex="0" aria-label="回答正文" aria-live="polite"></div>
+                        <div id="follow-up" class="follow-up" hidden>
+                            <p id="follow-up-text"></p>
+                            <button type="button" class="secondary" data-message="不知道">不知道，跳过</button>
+                        </div>
+                        <section id="training-question" aria-labelledby="training-title" hidden>
+                            <p id="training-progress" class="status"></p>
+                            <h3 id="training-title"></h3>
+                            <div id="training-options" class="examples"></div>
+                        </section>
+                        <div id="result-actions" class="examples" hidden></div>
+                        <div id="citations" hidden>
+                            <h3 id="citations-title">引用条款</h3>
+                            <div id="citation-list"></div>
+                        </div>
+                    </section>
+                </div>
+
+                <section id="conversation" aria-label="咨询">
+                    <form id="composer">
+                        <div class="input-frame">
+                            <label for="message" id="message-label">你的问题</label>
+                            <textarea id="message" name="message" rows="2" maxlength="500" required
+                                placeholder="例如，我在井下掘进，想了解岗位粉尘风险。"></textarea>
+                            <div class="form-actions">
+                                <div class="form-tools">
+                                    <button type="button" id="photo" class="secondary" aria-describedby="photo-note">
+                                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="6.5" width="17" height="12.5" rx="2.5" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12.5" r="3.4" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 6.5 10 4.5h4l1.5 2" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                                        <span>现场拍照识别</span>
+                                    </button>
+                                    <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp"
+                                        aria-label="选择现场照片" hidden>
+                                    <button type="button" id="listen" class="secondary" aria-describedby="voice-note" disabled>
+                                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zm12-1a6 6 0 0 1 0 8m2-11a10 10 0 0 1 0 14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                        <span>朗读回答</span>
+                                    </button>
+                                </div>
+                                <button type="submit" id="send" class="primary">发送问题</button>
+                            </div>
+                        </div>
+                        <div class="form-notes">
+                            <span id="photo-note">照片仅用于现场防护识别，不作医学用途</span>
+                            <span id="voice-note">有回答后即可朗读</span>
+                            <span class="form-notes-right">
+                                <span id="counter">0/500</span>
+                                <button type="button" id="worker-archive" class="text-button">我的档案</button>
+                                <button type="button" id="clear" class="text-button">清空会话</button>
+                            </span>
+                        </div>
+                    </form>
+                    <div class="status-row">
+                        <span id="busy-dot" class="busy-dot" aria-hidden="true" hidden></span>
+                        <p id="status" class="status" role="status"></p>
+                    </div>
+                    <p id="error" class="status error" role="alert" hidden></p>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="shell service-status" role="status" aria-label="服务状态">
+            <span id="knowledge">正在读取条款数</span>
+            <span id="model">正在读取运行模式</span>
+        </div>
+        <div class="disclaimer">
+            <p class="shell"><strong>免责说明</strong> <span id="disclaimer-text">本系统基于大模型构建，所有结果仅供职业健康宣教参考，不作为医疗诊断依据。如需确诊，请前往正规职业病诊断机构。</span></p>
+        </div>
+    </footer>
+</body>
+</html>

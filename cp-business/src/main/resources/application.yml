@@ -1,3 +1,5 @@
+dubbo:
+  enabled: false
 cp:
   llm:
     base-url: ${CP_LLM_BASE_URL:}
@@ -5,6 +7,7 @@ cp:
     timeout-seconds: ${CP_LLM_TIMEOUT_SECONDS:15}
   knowledge:
     dir: data/standards
+    vector-rerank: ${CP_KNOWLEDGE_VECTOR_RERANK:false}
   risk:
     params: data/params.json
 logging:
@@ -20,3 +23,20 @@ spring:
     init:
       mode: always
       continue-on-error: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+---
+spring:
+  config:
+    activate:
+      on-profile: "!distributed"
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.mongo.MongoDataAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.mongo.MongoRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration

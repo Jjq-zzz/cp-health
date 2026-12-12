@@ -246,6 +246,91 @@ class ChatHttpTest {
         assertNull(sessions.get(id).pendingField());
     }
 
+    @Test
+    void groupReportAccumulatesDataAcrossTurns() throws Exception {
+        String start = chat(null, "我们班组有60人，想做个群体职业健康风险评估");
+        String id = id(start);
+        assertEquals("groupData", sessions.get(id).pendingField());
+        assertTrue(event(start, "envelope").path("answer").asText().contains("数据补充提示"));
+        assertEquals("group", event(start, "envelope").path("agent").asText());
+
+        var completed = event(chat(id, "掘进工20人，采煤工10人，每天接触粉尘8小时，平均工龄6年，"
+                + "口罩佩戴率60%，干咳5人"), "envelope");
+        assertEquals("group", completed.path("agent").asText());
+        assertTrue(completed.path("answer").asText().contains("📋 【下一步计划】"));
+        assertEquals("60", completed.at("/facts/total").asText());
+        assertEquals("true", completed.at("/facts/dataComplete").asText());
+        assertNull(sessions.get(id).pendingField());
+    }
+
+    @Test
+    void groupFlowReleasesSessionWhenTopicChanges() throws Exception {
+        String start = chat(null, "我们班组有60人，想做个群体职业健康风险评估");
+        String id = id(start);
+        assertEquals("groupData", sessions.get(id).pendingField());
+
+        // 换话题后应回到正常路由，而不是继续追着要群体数据
+        var switched = event(chat(id, "什么是二级预防"), "envelope");
+        assertEquals("edu", switched.path("agent").asText());
+        assertNull(sessions.get(id).pendingField());
+    }
+
+    @Test
+    void selfCheckReleasesSessionWhenTopicChanges() throws Exception {
+        String start = chat(null, "我想做个症状自查");
+        String id = id(start);
+        assertEquals("selfcheckAnswers", sessions.get(id).pendingField());
+
+        var switched = event(chat(id, "什么是尘肺病"), "envelope");
+        assertEquals("edu", switched.path("agent").asText());
+        assertNull(sessions.get(id).pendingField());
+    }
+
+    @Test
+    void materialFlowReleasesSessionWhenTopicChanges() throws Exception {
+        String start = chat(null, "帮我写个班前会短视频脚本");
+        String id = id(start);
+        assertNotNull(sessions.get(id).pendingField());
+
+        var switched = event(chat(id, "尘肺病是怎么预防的"), "envelope");
+        assertEquals("edu", switched.path("agent").asText());
+        assertNull(sessions.get(id).pendingField());
+    }
+
+    @Test
+    void riskFollowUpAcceptsJobRedescription() throws Exception {
+        String start = chat(null, "我是掘进工，干了五年");
+        String id = id(start);
+        assertEquals("measuredCtwa", sessions.get(id).pendingField());
+
+        // 追问浓度时用户改口换了工种：应更新粉尘类型重新分级，而不是反复说“没识别出来”
+        var switched = event(chat(id, "我想挖煤几年咯"), "envelope");
+        assertEquals("COAL", switched.at("/facts/dustType").asText());
+        assertFalse(switched.path("answer").asText().contains("没识别出来"));
+        assertEquals("measuredCtwa", sessions.get(id).pendingField());
+    }
+
+    @Test
+    void riskFollowUpReleasesSessionForNewIntent() throws Exception {
+        String start = chat(null, "我是掘进工，干了五年，车间粉尘浓度实测 6.2，游离二氧化硅 30%");
+        String id = id(start);
+        assertEquals("laborIntensity", sessions.get(id).pendingField());
+
+        // 补字段期间提出另一个模块的任务：必须切走并清掉待填状态，而不是答非所问地继续追问
+        var switched = event(chat(id, "我想做培训考核"), "envelope");
+        assertEquals("training", switched.path("agent").asText());
+        assertNull(sessions.get(id).pendingField());
+
+        // 正常作答不被误伤：同一会话按字段作答仍留在 risk 流程并完成分级
+        String again = chat(null, "我是掘进工，干了五年，车间粉尘浓度实测 6.2，游离二氧化硅 30%");
+        String id2 = id(again);
+        assertEquals("laborIntensity", sessions.get(id2).pendingField());
+        var answered = event(chat(id2, "搬石头"), "envelope");
+        assertEquals("risk", answered.path("agent").asText());
+        assertNotEquals("UNDETERMINED", answered.at("/facts/grade").asText());
+        assertNull(sessions.get(id2).pendingField());
+    }
+
     private String chat(String id, String text) throws Exception {
         var body = id == null ? Map.of("message", text, "role", "worker")
                 : Map.of("sessionId", id, "message", text, "role", "worker");

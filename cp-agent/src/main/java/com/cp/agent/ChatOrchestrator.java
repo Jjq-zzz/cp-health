@@ -1,5 +1,6 @@
 package com.cp.agent;
 
+import com.cp.agent.compliance.DustComplianceAgent;
 import com.cp.agent.edu.EduAgent;
 import com.cp.agent.material.MaterialAgent;
 import com.cp.agent.training.TrainingAgent;
@@ -8,6 +9,7 @@ import com.cp.agent.extract.LlmSlotExtractor;
 import com.cp.agent.extract.RiskSlots;
 import com.cp.agent.extract.RuleBasedExtractor;
 import com.cp.agent.extract.SlotExtractor;
+import com.cp.agent.group.GroupReportAgent;
 import com.cp.agent.llm.LlmClient;
 import com.cp.agent.llm.LlmSettings;
 import com.cp.agent.llm.OpenAiCompatibleClient;
@@ -23,7 +25,7 @@ import com.cp.knowledge.IntakeGate;
 import java.util.List;
 import java.util.Map;
 
-public final class ChatOrchestrator {
+public final class ChatOrchestrator implements AgentOperations {
     private final IntakeGate intake;
     private final SafetyGuard safety;
     private final RiskAgent riskAgent;
@@ -33,6 +35,8 @@ public final class ChatOrchestrator {
     private final SelfCheckAgent selfcheck;
     private final TrainingAgent training;
     private final MaterialAgent material;
+    private final GroupReportAgent group;
+    private final DustComplianceAgent compliance;
 
     public ChatOrchestrator(RiskAgent riskAgent) {
         this(riskAgent, configuredClient());
@@ -57,8 +61,23 @@ public final class ChatOrchestrator {
     public ChatOrchestrator(RiskAgent riskAgent, Router router, SlotExtractor extractor, IntakeGate intake,
                             SafetyGuard safety, EduAgent edu, SelfCheckAgent selfcheck,
                             TrainingAgent training, MaterialAgent material) {
+        this(riskAgent, router, extractor, intake, safety, edu, selfcheck, training, material, null);
+    }
+
+    public ChatOrchestrator(RiskAgent riskAgent, Router router, SlotExtractor extractor, IntakeGate intake,
+                            SafetyGuard safety, EduAgent edu, SelfCheckAgent selfcheck,
+                            TrainingAgent training, MaterialAgent material, GroupReportAgent group) {
+        this(riskAgent, router, extractor, intake, safety, edu, selfcheck, training, material, group, null);
+    }
+
+    public ChatOrchestrator(RiskAgent riskAgent, Router router, SlotExtractor extractor, IntakeGate intake,
+                            SafetyGuard safety, EduAgent edu, SelfCheckAgent selfcheck,
+                            TrainingAgent training, MaterialAgent material, GroupReportAgent group,
+                            DustComplianceAgent compliance) {
         this.training = training;
         this.material = material;
+        this.group = group;
+        this.compliance = compliance;
         this.edu = edu;
         this.selfcheck = selfcheck;
         this.riskAgent = riskAgent;
@@ -100,8 +119,16 @@ public final class ChatOrchestrator {
             if (route.intent() == Intent.MATERIAL && material != null) {
                 return continueMaterial(userInput, route.role(), MaterialAgent.Request.empty());
             }
+            if (route.intent() == Intent.GROUP_REPORT && group != null) {
+                var result = group.respond(userInput, GroupReportAgent.Data.empty());
+                return new Turn(route.intent(), route.role(), null, safety.check(result.envelope()),
+                        null, null, result.data());
+            }
             if (route.intent() == Intent.EDU && edu != null) {
                 return new Turn(route.intent(), route.role(), null, safety.check(edu.answer(userInput)));
+            }
+            if (route.intent() == Intent.COMPLIANCE && compliance != null) {
+                return new Turn(route.intent(), route.role(), null, safety.check(compliance.answer(userInput)));
             }
             if (route.intent() == Intent.SELF_CHECK && selfcheck != null) {
                 var answer = SelfCheckAgent.looksLikeAnswers(userInput)
@@ -122,9 +149,22 @@ public final class ChatOrchestrator {
         return new Turn(Intent.MATERIAL, role, null, safety.check(result.envelope()), null, result.request());
     }
 
+    @Override
+    public AgentEnvelope generateMaterial(MaterialAgent.Request request) {
+        return safety.check(material.complete(request));
+    }
+
     public AgentEnvelope submitSelfCheck(String input) {
         var blocked = checkInput(input);
         return blocked == null ? safety.check(selfcheck.submit(input)) : blocked;
+    }
+
+    public Turn continueGroup(String input, String role, GroupReportAgent.Data previous) {
+        var blocked = checkInput(input);
+        if (blocked != null) return new Turn(Intent.UNKNOWN, role, null, blocked);
+        var result = group.respond(input, previous);
+        return new Turn(Intent.GROUP_REPORT, role, null, safety.check(result.envelope()),
+                null, null, result.data());
     }
 
     public AgentEnvelope assess(RiskSlots slots) {
@@ -142,9 +182,15 @@ public final class ChatOrchestrator {
     }
 
     public record Turn(Intent intent, String role, RiskSlots slots, AgentEnvelope envelope,
-                       TrainingAgent.Progress trainingProgress, MaterialAgent.Request materialRequest) {
+                       TrainingAgent.Progress trainingProgress, MaterialAgent.Request materialRequest,
+                       GroupReportAgent.Data groupData) {
         public Turn(Intent intent, String role, RiskSlots slots, AgentEnvelope envelope) {
-            this(intent, role, slots, envelope, null, null);
+            this(intent, role, slots, envelope, null, null, null);
+        }
+
+        public Turn(Intent intent, String role, RiskSlots slots, AgentEnvelope envelope,
+                    TrainingAgent.Progress trainingProgress, MaterialAgent.Request materialRequest) {
+            this(intent, role, slots, envelope, trainingProgress, materialRequest, null);
         }
     }
 }

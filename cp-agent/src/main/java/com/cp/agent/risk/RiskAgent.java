@@ -67,13 +67,24 @@ public final class RiskAgent {
         String answer = conclusion + "。" + exam.message() + "。" + next
                 + "。如果已出现症状，请到职业病诊断机构咨询。";
 
+        // 未分级时 Wm/Wb/Wl/G 尚未参与计算，是 -1 哨兵值，不能当成事实展示
+        Map<String, String> facts = new java.util.LinkedHashMap<>();
+        facts.put("grade", result.grade());
+        facts.put("gradeLabel", result.gradeLabel());
+        if (!ungraded) {
+            facts.put("wm", display(result.wm()));
+            facts.put("wb", display(result.wb()));
+            facts.put("wl", display(result.wl()));
+            facts.put("g", display(result.g()));
+        }
+        facts.put("pcTwa", result.pcTwaUsed());
+        facts.put("examInterval", exam.interval());
+        facts.put("dustType", input.dustType() == null ? "" : input.dustType());
+
         return new AgentEnvelope("risk", answer, citations,
                 List.of(new Action("open_selfcheck", "做个症状自查")), result.riskLevel(), Disclaimer.of(),
                 ungraded ? List.of("no_diagnosis", "insufficient_input") : List.of("no_diagnosis"),
-                Map.of("grade", result.grade(), "gradeLabel", result.gradeLabel(), "wm", display(result.wm()),
-                        "wb", display(result.wb()), "wl", display(result.wl()), "g", display(result.g()),
-                        "pcTwa", result.pcTwaUsed(), "examInterval", exam.interval(), "dustType",
-                        input.dustType() == null ? "" : input.dustType()));
+                Map.copyOf(facts));
     }
 
     private Citation citation(String reference) {

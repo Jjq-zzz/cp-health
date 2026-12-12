@@ -1,0 +1,79 @@
+x-runtime: &runtime
+  image: eclipse-temurin:17-jre
+  working_dir: /app
+
+x-model: &model
+  CP_LLM_API_KEY: ${CP_LLM_API_KEY:-}
+  CP_LLM_BASE_URL: ${CP_LLM_BASE_URL:-}
+  CP_LLM_MODEL: ${CP_LLM_MODEL:-}
+
+services:
+  agent:
+    <<: *runtime
+    command: ["java", "-jar", "/app/application.jar", "--spring.profiles.active=agent-provider"]
+    environment:
+      <<: *model
+      CP_DUBBO_REGISTRY: nacos://nacos:8848
+      CP_DUBBO_CONFIG_CENTER: nacos://nacos:8848
+    volumes:
+      - ./cp-business/target/cp-business-full.jar:/app/application.jar:ro
+      - ./data:/app/data:ro
+    depends_on:
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "echo > /dev/tcp/127.0.0.1/20880"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+  business:
+    <<: *runtime
+    command: ["java", "-jar", "/app/application.jar", "--spring.profiles.active=distributed,mysql", "--cp.agent.rpc-url="]
+    environment:
+      <<: *model
+      CP_DUBBO_REGISTRY: nacos://nacos:8848
+      CP_DUBBO_CONFIG_CENTER: nacos://nacos:8848
+      CP_MYSQL_URL: jdbc:mysql://mysql:3306/cp_health?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+      CP_MYSQL_USER: cp_dev
+      CP_MYSQL_PASSWORD: ${CP_MYSQL_PASSWORD:-cp-local-app}
+      CP_REDIS_URL: redis://redis:6379
+      CP_MONGODB_URI: mongodb://mongodb:27017/cp_health?serverSelectionTimeoutMS=2000
+      CP_KAFKA_BOOTSTRAP: kafka:29092
+    volumes:
+      - ./cp-business/target/cp-business-full.jar:/app/application.jar:ro
+      - ./data:/app/data:ro
+    depends_on:
+      agent:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8081; printf 'GET /api/health HTTP/1.0\r\n\r\n' >&3; head -n 1 <&3 | grep -q ' 200 '"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+  gateway:
+    <<: *runtime
+    command: ["java", "-jar", "/app/application.jar"]
+    environment:
+      CP_BUSINESS_URL: http://business:8081
+    volumes:
+      - ./cp-gateway/target/cp-gateway-0.1.0-SNAPSHOT.jar:/app/application.jar:ro
+    ports:
+      - "127.0.0.1:${CP_GATEWAY_PORT:-18184}:8080"
+    depends_on:
+      business:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /api/health HTTP/1.0\r\n\r\n' >&3; head -n 1 <&3 | grep -q ' 200 '"]
+      interval: 5s
+      timeout: 4s
+      retries: 15

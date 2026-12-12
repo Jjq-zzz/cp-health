@@ -87,6 +87,9 @@ class ChatOrchestratorTest {
     @Test
     void extractsConcentrationAndLaborIntensity() {
         assertEquals(6.2, RULES.extract("我们车间粉尘测的是 6.2").measuredCtwa());
+        // 口语常把「实测」夹在关键词与数字之间，必须能抽到
+        assertEquals(6.2, RULES.extract("车间粉尘浓度实测 6.2").measuredCtwa());
+        assertEquals(6.2, RULES.extract("呼吸性粉尘浓度实测 6.2 mg/m3").measuredCtwa());
         assertEquals(12.0, RULES.extract("报告写的游离二氧化硅含量是12%").freeSilicaPercent());
         assertEquals("III", RULES.extract("我经常扛重物").laborIntensity());
         assertEquals("I", RULES.extract("我开机器坐着").laborIntensity());
@@ -107,6 +110,32 @@ class ChatOrchestratorTest {
         assertNull(slots.measuredCtwa());
         assertNull(slots.laborIntensity());
         assertNull(slots.dustType());
+    }
+
+    @Test
+    void recognizesColloquialCoalMining() {
+        // 口语里“挖煤/挖炭”是明确的煤尘岗位描述
+        assertEquals("COAL", RULES.extract("我想挖煤几年咯").dustType());
+        assertEquals("COAL", RULES.extract("我在井下挖炭").dustType());
+        // “几年”是疑问而不是工龄陈述，不能抽成数字
+        assertNull(RULES.extract("我想挖煤几年咯").years());
+        assertNull(RULES.extract("我想挖煤几年咯").measuredCtwa());
+    }
+
+    @Test
+    void acceptsFencedJsonWithExtraFieldsAndTextualNumbers() {
+        // 真实模型常见输出：```json 围栏、字符串数字、多余字段、小写枚举
+        var client = new MockLlmClient("```json\n"
+                + "{\"dustType\":\"coal\",\"freeSilicaPercent\":\"8\",\"measuredCtwa\":\"3.2\","
+                + "\"laborIntensity\":\"ii\",\"years\":5,\"confidence\":0.9}\n```");
+        var result = new LlmSlotExtractor(client, RULES).extract(
+                "采煤工，游离二氧化硅8%，粉尘浓度3.2，劳动强度II级，干了五年");
+        assertEquals("COAL", result.dustType());
+        assertEquals(8.0, result.freeSilicaPercent());
+        assertEquals(3.2, result.measuredCtwa());
+        assertEquals("II", result.laborIntensity());
+        assertEquals(5.0, result.years());
+        assertEquals(1, client.calls());
     }
 
     @ParameterizedTest

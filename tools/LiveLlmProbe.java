@@ -1,8 +1,10 @@
 import com.cp.agent.extract.LlmSlotExtractor;
 import com.cp.agent.extract.RuleBasedExtractor;
+import com.cp.agent.llm.LlmClient;
 import com.cp.agent.llm.LlmException;
 import com.cp.agent.llm.LlmSettings;
 import com.cp.agent.llm.OpenAiCompatibleClient;
+import com.cp.agent.llm.SpringAiLlmClient;
 import com.cp.agent.safety.SafetyGuard;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,7 +18,12 @@ final class LiveLlmProbe {
     public static void main(String[] args) throws Exception {
         var json = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
         // 只读取运行环境中的凭据。日志输出由调用方丢弃。
-        var client = new OpenAiCompatibleClient(LlmSettings.load());
+        var settings = LlmSettings.load();
+        LlmClient client = switch (System.getenv().getOrDefault("CP_LLM_ADAPTER", "spring-ai")) {
+            case "spring-ai" -> new SpringAiLlmClient(settings, tokens -> {});
+            case "compatible" -> new OpenAiCompatibleClient(settings);
+            default -> throw new IllegalArgumentException("未知模型适配器");
+        };
         var response = new AtomicReference<String>();
         var failure = new AtomicReference<String>();
         var extractor = new LlmSlotExtractor((system, input) -> {

@@ -1,0 +1,14 @@
+server:
+  port: ${CP_GATEWAY_PORT:8080}
+spring:
+  application:
+    name: cp-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: cp-business
+              uri: ${CP_BUSINESS_URL:http://localhost:8081}
+              predicates:
+                - Path=/,/index.html,/app.js,/styles.css,/api/**
